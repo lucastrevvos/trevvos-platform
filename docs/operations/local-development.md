@@ -1,32 +1,15 @@
-# Desenvolvimento Local
+# Desenvolvimento local
 
-Use Bash para os comandos documentados.
+## Preparação DECA
 
-```bash
-cp .env.example .env
-docker compose up -d
-dotnet restore
-dotnet build
-dotnet test
-npm ci --prefix src/frontend/trevvos-web
-npm run build --prefix src/frontend/trevvos-web
-```
+`src/backend` está disponível somente com `.gitkeep`. Não há comando de inicialização do novo backend nesta missão. O proprietário realizará manualmente cada etapa, do primeiro comando à operação em produção, sob orientação do ChatGPT, utilizando o Método DECA.
 
-Backend:
+## Frontends existentes
 
-```bash
-dotnet run --project src/backend/Trevvos.Api/Trevvos.Api.csproj
-```
+Os arquivos e configurações dos frontends foram preservados. Execute os comandos correspondentes ao `package.json` de cada aplicação em `src/frontend`. `scripts/dev-frontend.sh` permanece como atalho existente para o portal deste checkout.
 
-Frontend:
+## Legado .NET
 
-```bash
-npm start --prefix src/frontend/trevvos-web
-```
+A solução, os testes, os Compose, o exemplo de ambiente e os scripts históricos estão em [`legacy/dotnet`](../../legacy/dotnet/README.md). Consulte o README do arquivo para validar o legado sem banco. A raiz do monorepositório não contém mais uma solução .NET nem Compose ativo.
 
-Health:
-
-```bash
-curl http://localhost:5211/health/live
-curl http://localhost:5211/health/ready
-```
+O `.env` local ignorado permanece na raiz e não foi publicado. Nenhum serviço, banco ou volume existente foi alterado pela reorganização. Os scripts históricos de build e restore combinavam operações de backend e frontend; não devem ser tratados como comandos atuais de preparação.

@@ -15,3 +15,12 @@
 - Não confunda créditos comunitários, créditos promocionais, infraestrutura cedida e dinheiro em caixa.
 - Nunca implemente vantagem individual para doadores. Doações sustentam o fundo comunitário global.
 - Não use, copie, modifique nem dependa de `lucastrevvos/portaltrevvos`.
+
+## Restrição pedagógica definitiva do backend
+
+- O .NET existente está arquivado em `legacy/dotnet`. Preserve esse histórico.
+- `src/backend` fica disponível somente com `.gitkeep`; não inicialize a nova aplicação nesta missão.
+- Não crie scaffolding, `package.json`, configurações TypeScript, dependências, Dockerfiles, pipelines, schemas, migrations ou código NestJS para o novo backend.
+- Toda a construção da nova aplicação, desde o primeiro comando de terminal até a operação em produção, será realizada manualmente pelo proprietário, sob orientação do ChatGPT, utilizando o Método DECA.
+- A responsabilidade desta missão termina com o repositório preparado, versionado, publicado no GitHub e validado. Não execute os scripts históricos de recuperação como continuação automática.
+- Decisão registrada no [ADR 0008](docs/decisions/0008-dotnet-archive-and-deca-boundary.md).

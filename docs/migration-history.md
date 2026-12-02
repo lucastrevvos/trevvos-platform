@@ -1,5 +1,20 @@
 # Migration History
 
+## 02/12/2026 — Arquivamento .NET e preparação DECA
+
+O trabalho local existente foi versionado antes da reorganização e identificado pela tag anotada `dotnet-before-deca-2026-12-02`. A preparação foi realizada na branch `chore/archive-dotnet-deca`, a partir de `feat/kmone-offers-api`, sem incorporar os commits posteriores de `main`.
+
+- `src/backend` foi movido para `legacy/dotnet/src/backend`.
+- `tests` foi movido para `legacy/dotnet/tests`.
+- A solução, `global.json`, `Directory.Build.props`, Compose da raiz, `.env.example` e script histórico de recuperação foram movidos para `legacy/dotnet`.
+- Os scripts históricos de backend e de operações combinadas foram movidos para `legacy/dotnet/scripts`; o atalho de frontend permaneceu em `scripts`.
+- Código, configurações e testes arquivados mantêm seu conteúdo. Os frontends e a auditoria existente foram preservados.
+- `src/backend` passou a conter somente `.gitkeep`. Nenhum novo backend foi inicializado.
+
+Toda construção futura será manual, pelo proprietário, sob orientação do ChatGPT, utilizando o Método DECA, desde o primeiro comando de terminal até a operação em produção. Consulte o [ADR 0008](decisions/0008-dotnet-archive-and-deca-boundary.md).
+
+## Registro original da consolidação
+
 Data da consolidacao: 2026-08-12.
 
 ## Origens

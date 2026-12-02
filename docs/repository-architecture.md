@@ -1,37 +1,32 @@
-# Repository Architecture
+# Arquitetura do repositório
 
-## Objetivo
+`trevvos-platform` permanece o monorepositório da plataforma Trevvos. A organização preserva os produtos e seu histórico sem introduzir serviços adicionais.
 
-`trevvos-platform` passa a ser o monorepo oficial da plataforma Trevvos. A decisao reduz dispersao entre repositorios, facilita versionamento conjunto de contratos e documentacao, e deixa a preparacao para Azure em uma arvore unica.
-
-## Organizacao
+## Organização atual
 
 ```text
-src/backend/
+src/backend/                         # somente .gitkeep; construção manual futura
 src/frontend/trevvos-web/
 src/frontend/kmone-landing/
-tests/
+src/frontend/kmone-proxy/
+legacy/dotnet/src/backend/
+legacy/dotnet/tests/
+legacy/dotnet/scripts/
 docs/
+specs/
+scripts/dev-frontend.sh
 ```
 
 ## Backend
 
-`src/backend` contem o backend oficial importado de `trevvos-api`:
+O .NET importado de `trevvos-api`, incluindo o trabalho local posterior, está arquivado em `legacy/dotnet`. A solução, os cinco projetos e os dois projetos de testes mantêm sua estrutura relativa e seu conteúdo.
 
-- `Trevvos.Api`
-- `Trevvos.Application`
-- `Trevvos.Domain`
-- `Trevvos.Infrastructure`
-- `Trevvos.Worker`
-
-Nesta consolidacao nao houve desenvolvimento de regras de negocio, endpoints, entidades, handlers ou servicos. Foram feitos apenas movimentacao e ajustes de caminhos.
+`src/backend` não contém aplicação inicializada. Toda a construção futura será realizada manualmente pelo proprietário, sob orientação do ChatGPT, utilizando o Método DECA. O [ADR 0008](decisions/0008-dotnet-archive-and-deca-boundary.md) registra o limite desta preparação.
 
 ## Frontends
 
-`src/frontend/trevvos-web` contem o portal publico Angular iniciado localmente.
+Os frontends foram preservados como encontrados no checkout local: portal Trevvos, landing KM One e configuração de proxy. A preparação em `chore/archive-dotnet-deca` não incorpora os commits posteriores de `main`, incluindo sua evolução do portal.
 
-`src/frontend/kmone-landing` contem a landing atual do KM One, migrada de `kmone/web`. Ela permanece React/Vite e independente temporariamente para permitir publicacao rapida em `kmone.trevvos.com.br`.
+## Fora do monorepositório
 
-## Fora Do Monorepo
-
-`motor-kmone` continua privado e fora deste monorepo. Os diretorios legados `kmone/backend`, `kmone/mobile` e `kmone/mobile-v2` nao foram importados.
+O aplicativo Android oficial do KM One permanece fora deste repositório. Nenhuma aplicação ou infraestrutura adicional foi importada nesta preparação.

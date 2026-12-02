@@ -1,136 +1,45 @@
 # Trevvos Platform
 
-**Main engineering platform for Trevvos products.**
+Monorepositório dos produtos Trevvos, com frontends, documentação e histórico de engenharia preservados.
 
-This monorepo consolidates public web experiences and shared backend capabilities into a single codebase, with Angular frontends and a .NET backend evolving toward a sustainable product platform.
+## Estado do repositório
 
-## Why this repository exists
+O backend .NET foi arquivado em [`legacy/dotnet`](legacy/dotnet/README.md). O diretório `src/backend` está reservado para a construção manual da nova aplicação e contém somente `.gitkeep`, necessário para manter o diretório no Git.
 
-Trevvos started with independent product prototypes. As those products evolved, duplicated infrastructure and disconnected repositories became harder to maintain.
+**Nenhum novo backend foi inicializado.** Toda a construção, desde o primeiro comando de terminal até a operação em produção, será realizada manualmente pelo proprietário, sob orientação do ChatGPT, utilizando o Método DECA. Esta missão termina com a preparação e validação do repositório.
 
-Trevvos Platform is the consolidation point:
+Não há scaffolding, manifesto de pacotes, configuração TypeScript, dependências, Dockerfile, pipeline, schema, migration ou código da nova aplicação.
 
-- shared backend capabilities live in one .NET solution;
-- web applications are organized in one monorepo;
-- architecture and deployment decisions are documented;
-- legacy repositories can be retired without losing product history;
-- the platform can evolve incrementally instead of prematurely splitting into distributed services.
-
-## Current applications
-
-### Trevvos Web
-
-Institutional and product-facing frontend for the Trevvos ecosystem.
-
-### KM One Landing
-
-Public landing experience for KM One, a product focused on financial and operational decisions for app drivers.
-
-### Trevvos API
-
-Shared .NET backend foundation for product APIs, persistence, authentication, integrations, and background processing as those capabilities are implemented.
-
-## Stack
-
-### Backend
-
-- C#
-- .NET / ASP.NET Core
-- EF Core
-- PostgreSQL / Npgsql
-
-### Frontend
-
-- Angular
-- TypeScript
-
-### Local infrastructure
-
-- Docker Compose
-
-### Delivery direction
-
-- GitHub Actions
-- Azure
-
-> Azure deployment is part of the platform's delivery path and is being evolved incrementally. The repository documentation distinguishes current implementation from planned infrastructure.
-
-## Repository structure
+## Estrutura
 
 ```text
 src/
-  backend/
-    Trevvos.Api/
-    Trevvos.Application/
-    Trevvos.Domain/
-    Trevvos.Infrastructure/
-    Trevvos.Worker/
+  backend/                    # somente .gitkeep
   frontend/
     trevvos-web/
     kmone-landing/
-tests/
+    kmone-proxy/
+legacy/
+  dotnet/                     # solução, código, testes e suporte históricos
 docs/
+specs/
+scripts/
 ```
 
-## Running the backend
+Os frontends existentes foram preservados. O aplicativo Android oficial do KM One permanece fora deste monorepositório.
 
-```bash
-dotnet restore
-dotnet build
-dotnet test
-dotnet run --project src/backend/Trevvos.Api/Trevvos.Api.csproj
-```
+## Marco histórico
 
-## Running the frontends
+A tag anotada `dotnet-before-deca-2026-12-02` identifica o estado anterior ao arquivamento, incluindo o trabalho local de ofertas, identidade, migrations e testes que ainda não estava versionado, a página de privacidade, a auditoria e o script de recuperação existentes.
 
-Trevvos Web:
+A preparação está na branch `chore/archive-dotnet-deca`, baseada em `feat/kmone-offers-api`. A branch `main` mantém sua evolução independente; seus commits posteriores à base local não foram incorporados nesta missão.
 
-```bash
-cd src/frontend/trevvos-web
-npm install
-npm run build
-npm test
-```
+## Documentação
 
-KM One Landing:
+- [Decisão de arquivamento e restrição pedagógica](docs/decisions/0008-dotnet-archive-and-deca-boundary.md)
+- [Organização do repositório](docs/repository-architecture.md)
+- [Histórico de migrações](docs/migration-history.md)
+- [Limites dos módulos](docs/architecture/module-boundaries.md)
+- [Desenvolvimento local](docs/operations/local-development.md)
 
-```bash
-cd src/frontend/kmone-landing
-npm install
-npm run build
-npm run lint
-```
-
-## Architecture approach
-
-The platform is intentionally evolving as a **modular product codebase** rather than starting with unnecessary service boundaries.
-
-The current priorities are:
-
-- clear domain and application responsibilities;
-- explicit infrastructure boundaries;
-- relational persistence;
-- testable backend behavior;
-- documented architecture decisions;
-- repeatable local development;
-- cloud delivery without coupling the domain to a provider.
-
-The architecture should grow when product pressure justifies it — not because a pattern is fashionable.
-
-## Documentation
-
-- [Repository architecture](docs/repository-architecture.md)
-- [Migration history](docs/migration-history.md)
-- [Azure deployment roadmap](docs/azure-deployment-roadmap.md)
-
-## Status
-
-**Active development.**
-
-The current focus is consolidating the public platform, strengthening the .NET backend, and moving product capabilities into the monorepo only when the migration is technically justified.
-
-The official KM One Android application remains outside this monorepo.
-
----
-
-Built as the central engineering foundation for **Trevvos**.
+Os documentos anteriores sobre .NET, contratos e Azure permanecem como registros históricos ou propostas, sujeitos ao contexto de sua época. Eles não autorizam implementação antecipada do novo backend.
