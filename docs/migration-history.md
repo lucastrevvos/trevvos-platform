@@ -1,5 +1,15 @@
 # Migration History
 
+## 02/12/2026 — Missão 04.1: reconciliação com a main
+
+A branch de arquivamento incorporou `origin/main` em `daa15d8` por merge, preservando os dois históricos publicados. O portal Next.js, os ícones oficiais, a landing KM One, sua política de privacidade de 21/11/2026 e os dois workflows Azure foram mantidos conforme a main.
+
+O conflito de dependências em `Trevvos.Infrastructure.csproj` foi resolvido preservando o arquivo legado, incluindo Identity. Os 70 arquivos originalmente arquivados continuam idênticos aos da tag histórica. O workflow `.github/workflows/backend-dotnet10.yml` da main foi movido sem alteração para `legacy/dotnet/.github/workflows`, fora da descoberta do GitHub Actions.
+
+A solução não rastreada da raiz possuía apenas metadados adicionais do Visual Studio 18 e um `SolutionGuid`, sem projetos ou referências exclusivos. Uma cópia integral foi verificada por SHA-256 no diretório temporário local antes da remoção da duplicata. A solução canônica continua arquivada e identificada pela tag.
+
+O [ADR 0009](decisions/0009-main-archive-reconciliation.md) registra esta integração como continuação da preparação. `src/backend` permanece somente com `.gitkeep`, sob as restrições do ADR 0008 e de `AGENTS.md`.
+
 ## 02/12/2026 — Arquivamento .NET e preparação DECA
 
 O trabalho local existente foi versionado antes da reorganização e identificado pela tag anotada `dotnet-before-deca-2026-12-02`. A preparação foi realizada na branch `chore/archive-dotnet-deca`, a partir de `feat/kmone-offers-api`, sem incorporar os commits posteriores de `main`.

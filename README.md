@@ -10,6 +10,17 @@ O backend .NET foi arquivado em [`legacy/dotnet`](legacy/dotnet/README.md). O di
 
 Não há scaffolding, manifesto de pacotes, configuração TypeScript, dependências, Dockerfile, pipeline, schema, migration ou código da nova aplicação.
 
+## Aplicações e publicação
+
+| Aplicação | Caminho | Tecnologia | Publicação |
+| --- | --- | --- | --- |
+| Trevvos Web | `src/frontend/trevvos-web` | Next.js / React / TypeScript | Azure Static Web Apps; exportação em `out` |
+| KM One Landing | `src/frontend/kmone-landing` | React / Vite | Azure Static Web Apps; build em `dist` |
+
+Os dois workflows Azure em `.github/workflows` permanecem independentes. O portal Next.js, seus ícones e a página de privacidade do KM One com atualização de 21/11/2026 correspondem à `main` reconciliada. A configuração de proxy existente foi preservada.
+
+Para desenvolvimento, use o `package.json` de cada frontend: `npm ci`, `npm run dev` e `npm run build`. O portal também dispõe de `npm test` e `npm run typecheck`. Consulte [desenvolvimento local](docs/operations/local-development.md).
+
 ## Estrutura
 
 ```text
@@ -32,7 +43,9 @@ Os frontends existentes foram preservados. O aplicativo Android oficial do KM On
 
 A tag anotada `dotnet-before-deca-2026-12-02` identifica o estado anterior ao arquivamento, incluindo o trabalho local de ofertas, identidade, migrations e testes que ainda não estava versionado, a página de privacidade, a auditoria e o script de recuperação existentes.
 
-A preparação está na branch `chore/archive-dotnet-deca`, baseada em `feat/kmone-offers-api`. A branch `main` mantém sua evolução independente; seus commits posteriores à base local não foram incorporados nesta missão.
+A preparação original em `chore/archive-dotnet-deca`, baseada em `feat/kmone-offers-api`, foi reconciliada por merge com a `main` em `daa15d8` na Missão 04.1, sem reescrever o histórico publicado. O [ADR 0009](docs/decisions/0009-main-archive-reconciliation.md) registra a integração e a preservação das restrições do ADR 0008.
+
+O workflow histórico de validação .NET está em `legacy/dotnet/.github/workflows`, onde o GitHub Actions não o executa. A raiz não contém solução .NET ou Compose ativo. A infraestrutura externa não foi alterada; consulte o [inventário histórico](docs/legacy-infrastructure-audit.md) e o [contexto Azure](docs/azure-deployment-roadmap.md).
 
 ## Documentação
 

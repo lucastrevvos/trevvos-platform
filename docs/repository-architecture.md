@@ -25,7 +25,17 @@ O .NET importado de `trevvos-api`, incluindo o trabalho local posterior, está a
 
 ## Frontends
 
-Os frontends foram preservados como encontrados no checkout local: portal Trevvos, landing KM One e configuração de proxy. A preparação em `chore/archive-dotnet-deca` não incorpora os commits posteriores de `main`, incluindo sua evolução do portal.
+- `src/frontend/trevvos-web`: portal Next.js / React / TypeScript com exportação estática em `out`, incluindo os ícones oficiais presentes na `main` em `daa15d8`.
+- `src/frontend/kmone-landing`: landing React / Vite com build em `dist` e página de privacidade atualizada em 21/11/2026.
+- `src/frontend/kmone-proxy`: configuração existente preservada.
+
+Os dois sites mantêm workflows independentes de publicação em Azure Static Web Apps. A Missão 04.1 incorpora a evolução da `main` por merge, conforme o [ADR 0009](decisions/0009-main-archive-reconciliation.md).
+
+## Automação histórica
+
+O workflow .NET introduzido pela `main` foi preservado em `legacy/dotnet/.github/workflows/backend-dotnet10.yml`. Fora de `.github/workflows` da raiz, ele não é descoberto pelo GitHub Actions. Seus comandos e caminhos permanecem como registro histórico, sem configurar o novo backend.
+
+A raiz não contém solução .NET, configuração de SDK ou Compose ativo. O arquivamento não altera recursos externos nem o estado de implantação anterior do backend; o [inventário de infraestrutura](legacy-infrastructure-audit.md) permanece como contexto histórico.
 
 ## Fora do monorepositório
 

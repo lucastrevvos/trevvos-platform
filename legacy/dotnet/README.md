@@ -12,6 +12,7 @@ A tag `dotnet-before-deca-2026-12-02` contém o estado anterior ao arquivamento.
 - `docker-compose.yml` e `.env.example`: infraestrutura e exemplo de ambiente anteriormente na raiz.
 - `scripts`: scripts históricos de restore, build, execução e testes.
 - `trevvos-resume-kmone.ps1`: script histórico de recuperação; não executar como parte da preparação DECA.
+- `.github/workflows/backend-dotnet10.yml`: workflow trazido pela main na reconciliação da Missão 04.1 e arquivado sem alteração. O GitHub Actions só descobre workflows na pasta `.github/workflows` da raiz; esta cópia não está ativa e mantém os caminhos históricos.
 
 ## Consulta e validação do legado
 
