@@ -1,0 +1,1142 @@
+# KM One — Missão 02: auditoria técnica para migração do backend
+
+Data da inspeção: 02/12/2026.
+Fonte principal: arquivos e referências Git disponíveis localmente em C:\dev\PROJETOS\trevvos-platform.
+
+A investigação também encontrou e examinou o checkout Android em C:\dev\KMONEmotor, cujo remoto aponta para lucastrevvos/motor-kmone.
+
+Nenhum arquivo foi modificado durante a auditoria. Não foram executados builds, testes, instalações, migrations, consultas SQL, operações de sincronização Git ou alterações de infraestrutura. A inspeção do Docker ficou restrita a metadados de contêineres e volumes. A consulta externa utilizou documentação oficial para fundamentar a comparação tecnológica.
+
+Esta é a exportação textual do relatório entregue na conversa. As evidências e contagens descrevem o momento da auditoria, anterior à criação deste arquivo de exportação. Tabelas e diagramas Mermaid foram preservados em representação textual.
+
+Classificação das evidências:
+
+- [C] Confirmada pelo código: arquivos, configurações ou metadados locais observados.
+- [I] Inferida a partir do código: consequência provável, sem comprovação em execução.
+- [D] Documentada, mas não implementada: intenção registrada, sem implementação correspondente encontrada.
+- [?] Desconhecida ou não verificável: evidência insuficiente nesta auditoria.
+- Recomendação: proposta para discussão, sem decisão arquitetural definitiva.
+
+Nos caminhos abreviados abaixo:
+
+- B/ representa C:\dev\PROJETOS\trevvos-platform\src\backend.
+- T/ representa C:\dev\PROJETOS\trevvos-platform\tests.
+- A/ representa C:\dev\KMONEmotor\app\src\main\java\com\lucastrevvos\kmonemotor.
+
+## 1. Resumo executivo
+
+O backend funcional encontrado é pequeno: registro, consulta e enriquecimento de ofertas, acompanhados de uma implementação inicial de identidade. Sua migração não exige reproduzir cinco projetos .NET em cinco camadas Node.js.
+
+Os achados mais relevantes são:
+
+1. [C] A implementação de negócio está majoritariamente fora dos commits. Existem 12 arquivos rastreados modificados e 32 arquivos não rastreados. Ofertas, identidade, migrations e seus testes estão entre os arquivos não rastreados.
+2. [C] O checkout Android analisado funciona localmente e não apresenta integração com essa API. Não foram encontrados cliente HTTP, URL base, autenticação na Trevvos API ou transmissão de ofertas para /kmone/offers.
+3. [C] Há conhecimento de negócio importante para preservar: identidade estável da oferta, repetição idempotente, distância inicialmente desconhecida, enriquecimento posterior e proteção contra sobrescrita concorrente.
+4. [C] O Android possui um modelo de oferta mais rico que o servidor. Ele distingue distância de busca, distância da corrida, distância estimada, confiança da captura e diferentes valores por quilômetro.
+5. [C] A infraestrutura local em execução diverge dos Compose atuais. Há API, PostgreSQL, RabbitMQ e kmone-insights em execução; os arquivos atuais de Compose declaram apenas PostgreSQL.
+6. [?] Não foi comprovado backend em produção, população de contas, conteúdo dos bancos ou correspondência entre o checkout Android e a versão distribuída pela Google Play.
+
+Recomendação preliminar: considerar uma aplicação Node.js com TypeScript e Express, PostgreSQL e deploy no Azure App Service. Fastify é uma alternativa tecnicamente forte. A experiência profissional existente favorece Express para a primeira entrega; NestJS permanece uma opção válida, sem obrigação de adotá-lo agora.
+
+O principal risco para o MVP não é a escolha do framework. É publicar uma API sem fechar finalidade dos dados, identidade do remetente, contrato de ofertas e integração Android.
+
+## 2. Estado real do repositório
+
+### Git
+
+| Item | Resultado |
+|---|---|
+| Diretório | [C] C:\dev\PROJETOS\trevvos-platform |
+| Remoto principal | [C] https://github.com/lucastrevvos/trevvos-platform.git |
+| Outro remoto | [C] trevvos-api, apontando para lucastrevvos/trevvos-api |
+| Branch atual | [C] feat/kmone-offers-api |
+| Upstream configurado | [C] origin/main |
+| Último commit | [C] fae28a541c038106958e31a6a1ded276ae693e10 |
+| Data do commit | [C] 26/10/2026, 10:05:06, UTC−03 |
+| Mensagem | [C] feat(kmone): atualiza visão de futuro e documentação |
+| Comparação com origin/main local | [C] zero commits exclusivos em HEAD; nove em origin/main |
+| Referência local origin/main | [C] daa15d8, de 22/11/2026 |
+| Alterações preparadas no index | [C] nenhuma |
+| Arquivos rastreados modificados | [C] 12 |
+| Arquivos não rastreados | [C] 32 |
+
+Não houve fetch. A comparação descreve as referências remotas já existentes na máquina, sem afirmar que correspondem ao estado atual do GitHub.
+
+Os 12 arquivos rastreados modificados são:
+
+src/backend/Trevvos.Api/Program.cs
+src/backend/Trevvos.Api/Trevvos.Api.csproj
+src/backend/Trevvos.Api/appsettings.Development.json
+src/backend/Trevvos.Api/appsettings.json
+src/backend/Trevvos.Application/DependencyInjection.cs
+src/backend/Trevvos.Application/Trevvos.Application.csproj
+src/backend/Trevvos.Domain/Trevvos.Domain.csproj
+src/backend/Trevvos.Infrastructure/DependencyInjection.cs
+src/backend/Trevvos.Infrastructure/Trevvos.Infrastructure.csproj
+src/backend/Trevvos.Worker/Trevvos.Worker.csproj
+tests/Trevvos.IntegrationTests/Trevvos.IntegrationTests.csproj
+tests/Trevvos.UnitTests/Trevvos.UnitTests.csproj
+
+Os 32 arquivos não rastreados estão distribuídos assim:
+
+| Grupo | Quantidade |
+|---|---:|
+| Contratos e endpoints da API | 4 |
+| Application: identidade e ofertas | 8 |
+| Domain: oferta e resultado de enriquecimento | 2 |
+| Infrastructure: identidade, repositório, contexto e migrations | 13 |
+| Testes e helper | 3 |
+| Página de privacidade | 1 |
+| trevvos-resume-kmone.ps1 | 1 |
+
+Consequência: um clone baseado apenas nos commits disponíveis não reproduziria o backend de ofertas auditado.
+
+### Divergências verificáveis
+
+[C] Tanto HEAD quanto origin/main local contêm apenas a fundação do backend, sem os arquivos de ofertas e identidade presentes no working tree.
+
+Entre os nove commits adicionais de origin/main, encontram-se:
+
+- alinhamento dos projetos com .NET 10;
+- publicação da página direta de privacidade;
+- documentação de consentimento para Firebase Analytics;
+- substituição do portal Angular por Next.js;
+- ajustes de publicação e identidade visual.
+
+[C] O working tree atual ainda contém o portal Angular. A referência origin/main já contém Next.js 16.4.6, React 19.3.1 e configuração Node.js 24.x.
+
+[C] Existem outros worktrees registrados:
+
+C:/dev/PROJETOS/TREVVOS/.favicon-production — main
+C:/dev/PROJETOS/TREVVOS/.publication — deploy/trevvos-nextjs
+
+Esses worktrees não foram utilizados como substitutos do estado principal auditado.
+
+### Estrutura e aplicações
+
+| Caminho | Estado observado |
+|---|---|
+| src/backend | [C] Backend .NET com cinco projetos |
+| src/frontend/trevvos-web | [C] Portal Angular no checkout atual |
+| src/frontend/kmone-landing | [C] Landing React/Vite |
+| src/frontend/kmone-proxy/vercel.json | [C] Rewrite para a landing hospedada na Azure; não é API de negócio |
+| tests | [C] Dois projetos de testes .NET |
+| docs | [C] Produto, arquitetura, segurança, operação, Azure e ADRs |
+| specs/001-public-homepage | [C] Artefatos de especificação da homepage |
+| scripts | [C] Scripts Bash de restore, build, execução e testes |
+| .github/workflows | [C] Dois workflows de Azure Static Web Apps no checkout |
+| .agents, .specify | [C] Instruções e suporte ao processo de engenharia |
+| backup | [C] Nenhum conteúdo encontrado na listagem |
+| trevvos-platform/ interno | [C] Apenas diretório .git na inspeção superficial; nenhuma aplicação identificada |
+
+### Tecnologias e versões declaradas
+
+As versões abaixo são dos arquivos de projeto; não constituem confirmação dos runtimes efetivamente instalados.
+
+| Área | Declaração local |
+|---|---|
+| SDK .NET | 10.0.301, com rollForward: latestFeature |
+| Projetos e testes | net10.0 |
+| EF Core / Identity EF / ferramentas EF | 10.0.14 |
+| Npgsql EF Core | 10.0.3 |
+| Serilog ASP.NET Core | 8.0.3 |
+| Swashbuckle | 6.6.2 |
+| xUnit | 2.9.3 |
+| Microsoft.NET.Test.Sdk | 17.14.1 |
+| PostgreSQL no Compose raiz | 17-alpine |
+| PostgreSQL no Compose de src/backend | 16-alpine |
+| Portal atual | Angular ^21.2.0, TypeScript ~5.9.2, Vitest ^4.0.8 |
+| Landing | React ^19.1.0, Vite ^6.4.1, TypeScript ~5.8.3, Tailwind ^4.1.5 |
+
+Referências locais:
+- C:/dev/PROJETOS/trevvos-platform/global.json
+- C:/dev/PROJETOS/trevvos-platform/Trevvos.sln
+- B/Trevvos.Infrastructure/Trevvos.Infrastructure.csproj
+
+## 3. Arquitetura atual
+
+[C] A implementação segue uma separação entre transporte HTTP, aplicação, domínio e persistência.
+
+Diagrama Mermaid (representação textual):
+
+flowchart LR
+    HTTP["Minimal APIs<br/>Trevvos.Api"] --> APP["Casos de uso<br/>Trevvos.Application"]
+    APP --> DOMAIN["ObservedOffer<br/>Trevvos.Domain"]
+    APP --> PORT["Interfaces de persistência"]
+    INFRA["EF Core / Identity<br/>Trevvos.Infrastructure"] -. implementa .-> PORT
+    INFRA --> PG[("PostgreSQL")]
+    HTTP --> ID["SignInManager / Identity"]
+    ID --> PG
+    WORKER["Trevvos.Worker<br/>ocioso"]
+
+O diagrama representa os arquivos atuais, sem afirmar execução bem-sucedida.
+
+[C] A separação não é uniforme: o endpoint de login usa diretamente SignInManager<TrevvosUser>, enquanto o cadastro passa por caso de uso e gateway.
+
+[C] Há diretórios com .gitkeep em:
+
+B/Trevvos.Application/Modules/Ai
+B/Trevvos.Application/Modules/Audit
+B/Trevvos.Application/Modules/Billing
+B/Trevvos.Application/Modules/Identity
+B/Trevvos.Application/Modules/KmOne
+B/Trevvos.Application/Modules/PublicSite
+
+Esses diretórios não representam módulos funcionais.
+
+[C] O Worker executa um laço que registra uma mensagem de ociosidade a cada cinco minutos. Não processa ofertas, sincronização ou tarefas de negócio.
+
+[C] Existe uma inconsistência de nomenclatura: B/Trevvos.Domain/KmOne/DistanceEnrichmentOutcome.cs declara o namespace Trevvos.Application.KmOne, embora seja compilado no projeto Domain. Isso não demonstra, por si só, erro de compilação, mas confunde a responsabilidade do tipo.
+
+A direção de monólito modular está registrada no ADR 0001. Os limites de módulos ainda descrevem principalmente intenções da plataforma.
+
+Referências:
+- docs/decisions/0001-modular-monolith.md
+- docs/architecture/module-boundaries.md
+
+## 4. Inventário do backend .NET
+
+| Elemento | Arquivos principais | Situação |
+|---|---|---|
+| Solução | Trevvos.sln | [C] Cinco projetos de backend e dois de testes |
+| Inicialização HTTP | B/Trevvos.Api/Program.cs | [C] DI, Serilog, Swagger em desenvolvimento, autenticação e rotas |
+| Controllers | — | [C] Não encontrados; implementação usa Minimal APIs |
+| Endpoints de ofertas | B/Trevvos.Api/Endpoints/KmOneOfferEndpoints.cs | [C] POST, GET e PATCH |
+| Endpoints de identidade | B/Trevvos.Api/Endpoints/IdentityEndpoints.cs | [C] Cadastro, login e identificação |
+| DTO de criação | B/Trevvos.Api/Contracts/KmOne/CreateObservedOfferRequest.cs | [C] Seis campos e DataAnnotations |
+| DTO de enriquecimento | B/Trevvos.Api/Contracts/KmOne/EnrichObservedOfferDistanceRequest.cs | [C] Uma distância decimal |
+| Entidade de negócio | B/Trevvos.Domain/KmOne/ObservedOffer.cs | [C] Oferta e regra de enriquecimento |
+| Casos de uso de ofertas | B/Trevvos.Application/KmOne/*UseCase.cs | [C] Criar, listar e enriquecer |
+| Contrato do repositório | B/Trevvos.Application/KmOne/IObservedOfferRepository.cs | [C] Três operações e resultado de gravação |
+| DTOs de leitura | B/Trevvos.Application/KmOne/ObservedOfferPage.cs | [C] Página e resumo de oferta |
+| Repositório EF | B/Trevvos.Infrastructure/KmOne/EfObservedOfferRepository.cs | [C] Persistência idempotente, paginação e concorrência |
+| Contexto KM One | B/Trevvos.Infrastructure/Persistence/KmOneDbContext.cs | [C] Uma entidade mapeada |
+| Contexto genérico | B/Trevvos.Infrastructure/Persistence/TrevvosDbContext.cs | [C] Vazio |
+| Cadastro | B/Trevvos.Application/Identity/RegisterAccountUseCase.cs | [C] Limpeza e validação de e-mail |
+| Gateway de identidade | B/Trevvos.Application/Identity/IIdentityAccountGateway.cs | [C] Interface e AccountCreationResult |
+| Implementação do gateway | B/Trevvos.Infrastructure/Identity/IdentityAccountGateway.cs | [C] Usa UserManager |
+| Usuário | B/Trevvos.Infrastructure/Identity/TrevvosUser.cs | [C] Herda IdentityUser<Guid>, sem campos adicionais |
+| Contexto Identity | B/Trevvos.Infrastructure/Identity/TrevvosIdentityDbContext.cs | [C] Schema próprio |
+| Migrations | Persistence/Migrations e Identity/Migrations | [C] Três migrations, descritas na seção 9 |
+| Processamento de fundo | B/Trevvos.Worker/Worker.cs | [C] Placeholder operacional |
+
+### Result Patterns e tratamento de erros
+
+[C] Existem resultados tipados específicos:
+
+- OfferSaveResult com Created, AlreadyExists e Conflict;
+- EnrichOfferOutcome com Updated, AlreadyKnown, Conflict e NotFound;
+- DistanceEnrichmentOutcome para a decisão da entidade;
+- AccountCreationResult com usuário ou erros.
+
+Não foi encontrado um framework genérico de Result Pattern, e ele não é necessário para preservar esses comportamentos.
+
+[C] O tratamento de erros combina:
+
+- retorno HTTP direto;
+- ValidationProblem;
+- ArgumentOutOfRangeException;
+- captura específica de violação de unicidade;
+- captura de concorrência otimista;
+- propagação de exceções inesperadas.
+
+[C] Não foram encontrados middleware próprio de exceções, padronização global de erros ou tradução geral de indisponibilidade do banco.
+
+### Dependências externas
+
+[C] A API de ofertas depende de PostgreSQL. A identidade depende de ASP.NET Core Identity e EF Core. Não foram encontrados clientes de APIs de corrida, pagamentos, IA, geocodificação ou mensageria no backend atual.
+
+[C] As operações de banco são assíncronas e recebem CancellationToken. Isso representa I/O assíncrono dentro da requisição, sem processamento de ofertas em segundo plano.
+
+## 5. Funcionalidades existentes
+
+| Funcionalidade | Objetivo | Estado e persistência | Dependências e testes |
+|---|---|---|---|
+| Registrar oferta | Manter uma observação de oferta associada ao usuário | [C] Implementada em código; insere ou identifica repetição/conflito | Repositório, PostgreSQL; teste de repetição após enriquecimento |
+| Listar ofertas | Consultar histórico do usuário | [C] Implementada, paginada e filtrada por proprietário | PostgreSQL; testes de isolamento e parâmetros |
+| Enriquecer distância | Completar oferta parcial sem substituir informação conhecida | [C] Implementada com concorrência otimista | Entidade, EF, PostgreSQL; testes sequenciais e concorrência |
+| Cadastrar conta | Criar identidade por e-mail e senha | [C] Implementação inicial | Identity; testes específicos não encontrados |
+| Login | Emitir credenciais bearer | [C] Implementação inicial via Identity | Identity, banco e proteção de tokens; testes não encontrados |
+| Consultar identidade | Retornar ID e e-mail autenticados | [C] Implementada | Claims; testes não encontrados |
+| Health | Indicar que o processo HTTP responde | [C] Implementada, resposta constante | Não verifica banco |
+| Worker | Reservar espaço para tarefas futuras | [C] Ocioso; sem valor funcional atual | Hosting |
+| Sincronização de eventos | Sincronizar dados offline do Android | [D] Envelope e tipos documentados | Implementação não encontrada |
+| Bootstrap, perfis, cidade e copiloto remoto | Contexto e personalização | [D] Apenas contratos e direção de produto | Implementação não encontrada |
+| Leads, artigos e assistente público | Atender portal e comunicação | [D] Contratos conceituais | Implementação não encontrada |
+
+A existência de uma oferta observada não comprova corrida aceita, realizada ou faturamento. O Android distingue esses conceitos; o backend atual armazena apenas a observação.
+
+## 6. Contratos da API
+
+As rotas abaixo são confirmadas em:
+- B/Trevvos.Api/Endpoints/KmOneOfferEndpoints.cs
+- B/Trevvos.Api/Endpoints/IdentityEndpoints.cs
+- B/Trevvos.Api/Program.cs
+
+### POST /kmone/offers
+
+[C] Requer autenticação e um claim NameIdentifier conversível para GUID.
+
+Payload ilustrativo derivado do DTO, sem comprovação de uso pelo Android:
+
+{
+  "clientOfferId": "stable-local-offer-id",
+  "platform": "Uber",
+  "amount": 13.02,
+  "distanceKm": null,
+  "observedAt": "2026-12-02T15:00:00.000Z"
+}
+
+| Resultado | Resposta |
+|---|---|
+| Nova oferta | 201, {"id":"<uuid>"} |
+| Repetição reconhecida | 200, mesmo ID existente |
+| Identidade reutilizada com conteúdo incompatível | 409, {"error":"ClientOfferId já utilizado."} |
+| Não autenticado ou claim inválido | 401 |
+
+[C] O 201 inclui Location: /kmone/offers/{id}, mas não existe GET individual nessa rota.
+
+Validações declaradas no DTO:
+
+- clientOfferId: obrigatório, máximo de 100 caracteres;
+- platform: obrigatório, máximo de 30;
+- amount: maior ou igual a zero;
+- distanceKm: nulo ou no mínimo 0.001;
+- observedAt: sem regra explícita de plausibilidade temporal.
+
+Lacuna confirmada: não foi encontrado AddValidation, filtro ou validação manual desse DTO. Portanto, as DataAnnotations não devem ser consideradas uma barreira ativa de entrada. A documentação do ASP.NET Core descreve a ativação da validação para Minimal APIs.
+Referência: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/validation?view=aspnetcore-10.0
+
+[I] Erros de integridade, limites numéricos ou persistência não capturados podem chegar ao tratamento padrão do servidor, sem o formato de erro esperado pelo cliente.
+
+### GET /kmone/offers?page=1&pageSize=20
+
+[C] Requer autenticação e filtra exclusivamente por UserId autenticado.
+
+{
+  "items": [
+    {
+      "id": "<uuid>",
+      "clientOfferId": "stable-local-offer-id",
+      "platform": "Uber",
+      "amount": 13.02,
+      "distanceKm": 6.2,
+      "observedAt": "2026-12-02T15:00:00Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1
+}
+
+Regras confirmadas:
+
+- page >= 1;
+- 1 <= pageSize <= 100;
+- valores padrão: 1 e 20;
+- ordenação por ObservedAt DESC, depois Id DESC;
+- ausência de ofertas retorna página vazia.
+
+Erros explícitos:
+
+- 400 com error e parameter para intervalo inválido;
+- 401 para autenticação/identidade inválida.
+
+[I] COUNT e busca dos itens são consultas separadas. Uma inserção concorrente pode produzir diferença entre o total informado e o conjunto retornado. A paginação por offset também pode deslocar registros entre páginas durante novas inserções.
+
+### PATCH /kmone/offers/{id:guid}
+
+{
+  "distanceKm": 6.2
+}
+
+| Condição | Resposta |
+|---|---|
+| Distância preenchida pela primeira vez | 200, {"id":"<uuid>","outcome":"updated"} |
+| Mesma distância já conhecida | 200, {"id":"<uuid>","outcome":"already_known"} |
+| Distância diferente já conhecida | 409, mensagem de conflito |
+| Oferta inexistente ou pertencente a outro usuário | 404 |
+| Distância menor ou igual a zero | 400, ValidationProblem |
+| Identidade inválida | 401 |
+
+[C] A validação explícita é distanceKm > 0, diferente do mínimo 0.001 declarado no DTO de criação.
+
+### Identidade e health
+
+| Método e rota | Entrada | Sucesso | Erros explícitos |
+|---|---|---|---|
+| POST /auth/register | email, password | 201, id e email | 400 por campos vazios ou erros de validação/Identity |
+| POST /auth/login | email, password | Emissão de resposta bearer pelo handler do Identity | 400 por campos vazios; 401 por falha |
+| GET /auth/me | Bearer | 200, id e email | 401 |
+| GET /health | Nenhuma | 200, {"status":"Healthy","service":"trevvos-api"} | Nenhum erro próprio |
+
+[I] O login utiliza a resposta padrão do handler bearer, com campos como tokenType, accessToken, expiresIn e refreshToken. Esse contrato não foi capturado em execução.
+
+[C] O código configura tokens bearer opacos do ASP.NET Core; não configura JWT.
+
+[C] Não foram encontrados endpoints de refresh, logout, recuperação de senha, confirmação de e-mail ou exclusão de conta.
+
+### Contratos apenas planejados
+
+[D] Os arquivos abaixo propõem rotas /v1/..., sem implementação correspondente:
+
+- docs/backend/api/kmone-contracts.md;
+- docs/backend/api/mobile-sync-contract.md;
+- docs/backend/api/public-site-contracts.md.
+
+O envelope com eventId, schemaVersion, deviceId, userId e payload é uma proposta. Ele não é o contrato de /kmone/offers.
+
+## 7. Regras de negócio
+
+### Identidade e duplicidade
+
+[C] A identidade idempotente no servidor é:
+
+(UserId, ClientOfferId)
+
+Há índice único no banco para esse par.
+
+Ao receber novamente essa identidade, o repositório compara:
+
+Platform igual
+Amount igual
+ObservedAt igual
+e:
+    distância recebida nula
+    OU distância recebida igual à persistida
+
+Consequências confirmadas:
+
+| Situação | Resultado |
+|---|---|
+| Mesma identidade, mesmos dados | Reutiliza ID existente |
+| Oferta enriquecida; reenvio do POST original com distância nula | Reutiliza ID e preserva distância |
+| Oferta existente sem distância; POST repetido com distância preenchida | Conflito; o POST não enriquece |
+| Mesma identidade com plataforma, valor ou instante diferentes | Conflito |
+| Mesmo ClientOfferId para usuários diferentes | Permitido |
+
+[C] Não há normalização explícita de ClientOfferId ou Platform. Espaços e diferenças de caixa podem produzir identidades ou valores diferentes.
+
+### Distância
+
+[C] A entidade permite:
+
+1. criar oferta com distância desconhecida;
+2. preencher distância positiva;
+3. repetir a mesma distância;
+4. recusar uma distância diferente depois de conhecida.
+
+[C] DistanceKm está configurado como token de concorrência do EF. O repositório relê o registro após conflito para distinguir repetição, conflito ou desaparecimento.
+
+Recomendação: preservar essa garantia com operação SQL condicional ou controle equivalente. Não é necessário reproduzir o mecanismo do EF.
+
+### Precisão e concorrência
+
+| Risco | Classificação e consequência |
+|---|---|
+| Dois POSTs simultâneos | [C] Índice único resolve a disputa; um insere e o outro compara o persistido |
+| Dois enriquecimentos simultâneos | [C] Concorrência otimista evita sobrescrita silenciosa no modelo atual |
+| Casas decimais excedentes | [I] Arredondamento no PostgreSQL pode causar conflito em reenvio de valores não normalizados |
+| Precisão de data/hora | [I] Diferenças entre ticks .NET, microssegundos PostgreSQL e milissegundos Android podem afetar igualdade |
+| Recriação de ID a cada retry | [I] Produziria duplicação lógica; o cliente precisa reutilizar identidade estável |
+| Página extremamente alta | [I] (page - 1) * pageSize pode exceder o intervalo de int; falta limite explícito |
+| Informação estimada tratada como observada | [I] Pode contaminar o significado de distanceKm ao integrar o Android |
+
+PostgreSQL aplica escala em colunas numeric e possui precisão própria para timestamps. Isso precisa entrar nos testes de contrato.
+Referências:
+- https://www.postgresql.org/docs/current/datatype-numeric.html
+- https://www.postgresql.org/docs/current/datatype-datetime.html
+
+### Regras ainda indefinidas
+
+[?]
+
+- distanceKm significa busca, corrida ou distância total?
+- Distância estimada pode ser enviada nesse campo?
+- amount = 0 é permitido? O DTO declara que sim; o Android exige preço principal positivo para persistir.
+- Quais plataformas são aceitas e quais nomes canônicos serão usados?
+- Qual tolerância de relógio será permitida?
+- É permitido corrigir preço ou distância capturados incorretamente?
+- Qual é a finalidade e retenção do histórico centralizado?
+
+Essas respostas devem anteceder uma tradução literal dos contratos.
+
+## 8. Integração Android
+
+### Checkout encontrado
+
+| Item | Evidência |
+|---|---|
+| Diretório | [C] C:\dev\KMONEmotor |
+| Remoto | [C] lucastrevvos/motor-kmone |
+| Branch | [C] feature/issue-84-share-movement |
+| Commit | [C] 98d31170e19b8db783fbffa9ab49e2d8a1b84fcf |
+| Data | [C] 02/12/2026 |
+| Alterações locais | [C] Diretório artifacts/ não rastreado |
+| Versão declarada | [C] 1.0.15, código 15 |
+| Application ID | [C] com.lucastrevvos.kmone |
+| Android | [C] minSdk 26; compile/targetSdk 36 |
+| Kotlin / AGP | [C] 2.0.21 / 8.13.2 |
+| OCR | [C] ML Kit Text Recognition 16.0.1 |
+
+Referências:
+- C:/dev/KMONEmotor/app/build.gradle.kts
+- C:/dev/KMONEmotor/README.md
+
+### Uso do backend
+
+[C] No código principal e nas dependências examinadas, não foram encontrados:
+
+- URL base da Trevvos API;
+- chamadas aos endpoints de ofertas ou identidade;
+- Retrofit, OkHttp ou cliente equivalente para esse backend;
+- implementação de envio de ofertas;
+- fila durável de upload;
+- WorkManager para sincronização;
+- armazenamento de token de autenticação da Trevvos API.
+
+Essa conclusão é sustentada também pelo README, que descreve persistência local sem dependência de backend para o fluxo principal.
+
+[C] TrackingRecordSyncProcessor mantém coerência entre registros locais de tracking e corridas particulares salvas. Não realiza sincronização HTTP.
+
+### Captura e persistência
+
+Diagrama Mermaid (representação textual):
+
+flowchart TD
+    SCREEN["Tela Uber / 99"] --> ACCESS["Acessibilidade e captura"]
+    ACCESS --> OCR["OCR local — ML Kit"]
+    OCR --> PARSE["Extração, interpretação e deduplicação"]
+    PARSE --> CHECK["Preço principal, consistência e qualidade"]
+    CHECK --> FILE["Persistência em arquivos internos"]
+    FILE --> UI["Histórico, cálculos e interface"]
+    FILE -. "Envio à API não encontrado" .-> API["Backend de ofertas"]
+    EVENTS["Eventos fechados de uso"] --> CONSENT["Consentimento opcional"]
+    CONSENT --> FIREBASE["Firebase Analytics"]
+
+Principais referências:
+
+| Etapa | Arquivo |
+|---|---|
+| Serviço Android | A/radar/android/KmRadarAccessibilityService.kt |
+| Orquestração de captura | A/radar/orchestrator/RadarCaptureOrchestrator.kt |
+| OCR | A/radar/ocr/MlKitRegionalOcrEngine.kt |
+| Conversão da captura | A/radar/seenoffers/SeenOfferMapper.kt |
+| Validação e gravação | A/radar/seenoffers/SeenOfferPersistenceProcessor.kt |
+| Preço principal | A/radar/seenoffers/SeenOfferMainPricePolicy.kt |
+| Persistência e deduplicação | A/radar/seenoffers/FileSeenOfferRepository.kt |
+| Composição local | A/radar/seenoffers/SeenOfferRuntime.kt |
+
+[C] Os arquivos incluem:
+
+radar/seen_offers.json
+radar/saved_rides.json
+radar/fuel_entries.json
+radar/tracking_records.json
+radar/assisted_rides.json
+radar/driver_settings.txt
+radar/black_box_areas.json
+
+[C] Apesar da extensão .json, seen_offers.json contém registros separados por linha, campos separados por tabulação e codificação Base64 em vários campos. Não é um array JSON.
+
+[C] O repositório reescreve o arquivo e usa lock por instância. Isso não representa transação de banco nem garantia geral de exclusão entre processos.
+
+### Identidade e diferenças de modelo
+
+[C] A oferta possui UUID local e identidades auxiliares de observação, captura e ciclo. A deduplicação pode preservar um registro e enriquecê-lo em novas capturas.
+
+[C] Não foi encontrado usuário autenticado ou identidade de dispositivo utilizada para ingestão na API.
+
+| Android | Backend .NET | Situação |
+|---|---|---|
+| id | clientOfferId | Recomendação: possível associação; não implementada |
+| price | amount | Exige regra de precisão monetária |
+| createdAtMs | observedAt | Exige conversão de epoch em milissegundos |
+| UBER, NINETY_NINE, UNKNOWN | platform livre | Exige normalização acordada |
+| Busca, corrida e total | Apenas distanceKm | Semântica precisa ser definida |
+| totalDistanceEstimated | Inexistente | Origem estimada seria perdida |
+| Confianças e avisos | Inexistentes | Não precisam migrar todos; afetam interpretação |
+| Endereços e trecho OCR | Inexistentes | Devem permanecer fora da ingestão mínima |
+
+[C] O Android só persiste novas ofertas com preço principal finito, positivo e considerado válido. Capturas parciais com preço confiável podem ser preservadas mesmo sem rota completa.
+
+### Funcionalidades locais e acessos externos
+
+[C] Captura, interpretação, deduplicação, decisão econômica, histórico, corridas salvas, combustível, metas e tracking possuem implementação local.
+
+Há acessos externos distintos da Trevvos API:
+
+- vídeos de ajuda hospedados na landing;
+- links para privacidade, redes sociais e mapas;
+- compartilhamento iniciado pelo usuário;
+- Firebase Analytics opcional.
+
+[C] A telemetria própria usa cinco nomes de evento, sem parâmetros de oferta. A fila da aplicação é limitada e descarta eventos em falhas; não constitui uma fila de sincronização do histórico. O SDK Firebase pode ter comportamento de transporte próprio após autorização.
+
+### Desenvolvimento, produção e versão publicada
+
+[C] Não há diferenciação de URL da API entre debug e release porque não foi encontrada integração com essa API.
+
+[C] Os manifests configuram Analytics desativado inicialmente e inicialização condicionada ao consentimento.
+
+[?] Não foi possível vincular o commit atual à versão distribuída na Play. O documento docs/release-1.0.15-readiness.md registra preparação de bundle e envio manual futuro na ocasião em que foi escrito; não comprova publicação posterior.
+
+Consequentemente, nenhum endpoint pode ser declarado como efetivamente consumido pela versão publicada com a evidência disponível.
+
+## 9. Banco de dados
+
+### Modelo KM One
+
+[C] Banco relacional PostgreSQL, via EF Core/Npgsql.
+
+Tabela kmone.observed_offers:
+
+| Coluna | Tipo | Integridade |
+|---|---|---|
+| Id | uuid | Chave primária |
+| UserId | uuid | Obrigatório; sem FK para Identity |
+| ClientOfferId | varchar(100) | Obrigatório |
+| Platform | varchar(30) | Obrigatório |
+| Amount | numeric(12,2) | Obrigatório |
+| DistanceKm | numeric(10,3) | Nulo permitido após segunda migration |
+| ObservedAt | timestamp with time zone | Obrigatório |
+
+[C] Índice único:
+
+IX_observed_offers_UserId_ClientOfferId
+
+[C] Não foram encontradas:
+
+- constraints CHECK de valores positivos;
+- FK entre oferta e usuário;
+- índice dedicado a (UserId, ObservedAt, Id);
+- coluna de recebimento pelo servidor;
+- metadado de distância estimada;
+- política implementada de retenção ou exclusão.
+
+A ausência de índice dedicado à ordenação não justifica otimização antecipada; primeiro será necessário medir volume e consultas.
+
+Referência: B/Trevvos.Infrastructure/Persistence/KmOneDbContext.cs.
+
+### Identity
+
+[C] Schema trevvos_identity, com as tabelas:
+
+- AspNetUsers;
+- AspNetRoles;
+- AspNetUserRoles;
+- AspNetUserClaims;
+- AspNetRoleClaims;
+- AspNetUserLogins;
+- AspNetUserTokens.
+
+As tabelas auxiliares possuem FKs para usuários/papéis, com exclusões em cascata.
+
+[C] Há índices únicos para nome de usuário normalizado e nome de papel normalizado. O índice de e-mail normalizado não é único. Como o cadastro usa e-mail como nome de usuário, a duplicidade também passa pelas regras de username do Identity.
+
+### Migrations
+
+| Migration | Efeito |
+|---|---|
+| 20261028151820_InitialIdentity | Cria schema e tabelas Identity |
+| 20261102160407_initialKmOne | Cria ofertas com distância obrigatória |
+| 20261128023258_AllowNullObservedOfferDistance | Torna distância opcional |
+
+[C] Os históricos de migrations são configurados separadamente nos schemas kmone e trevvos_identity.
+
+[C] O modelo atual marca distância como token de concorrência, mas o snapshot examinado não registra essa marcação. É uma divergência entre modelo e snapshot; não significa necessidade de uma coluna adicional.
+
+[?] Não foi verificado quais migrations foram aplicadas.
+
+### Transações e dados existentes
+
+[C] Não há transações explícitas coordenando operações de negócio. As gravações usam SaveChangesAsync; listagem e comparação após duplicidade usam consultas separadas.
+
+[C] Existe um PostgreSQL local em execução com volume persistente trevvos-platform_trevvos_postgres_data.
+
+[?] Não foram consultados tabelas, contagens, usuários ou conteúdo desse volume. Sua existência não comprova dados de ofertas, mas exige tratá-lo como potencial fonte a preservar.
+
+[?] Não há comprovação de banco de produção. A evidência encontrada é local; os documentos Azure descrevem planejamento.
+
+Na migração, os possíveis dados a preservar incluem ofertas, pares de idempotência, IDs, timestamps, contas, hashes de senha e relacionamentos Identity. O histórico de migrations EF deve permanecer documentado, sem ser confundido com o mecanismo de migrations Node.js futuro.
+
+## 10. Segurança e privacidade
+
+| Tema | Estado atual | Requisito proporcional ao MVP |
+|---|---|---|
+| Autenticação | [C] Bearer opaco para rotas protegidas | Definir identidade do remetente antes da ingestão pública |
+| Autorização | [C] Leitura e PATCH filtrados por usuário | Preservar isolamento e impedir identidade enviada livremente no body |
+| Entrada | [C] Parcial; criação sem pipeline de validação encontrado | Validar tipos, limites, precisão, plataforma e data |
+| Abuso | [C] Sem rate limiting explícito | Limites de requisição, tamanho de body e tempo de execução |
+| Duplicidade | [C] Índice único e comparação | Preservar regra e testar disputa real |
+| Integridade | [C] Distância protegida contra sobrescrita | Operação atômica e constraints essenciais |
+| HTTPS | [C] Perfil HTTPS local; sem exigência explícita no pipeline | HTTPS obrigatório no serviço publicado |
+| Segredos | [C] .env ignorado; connection strings com senha inline em configurações locais | Configuração externa; não promover credenciais locais |
+| Logs | [C] Serilog e request logging | Não registrar tokens, senhas, bodies, OCR ou endereços |
+| Erros | [C] Formatos variados e exceções não traduzidas | Contrato previsível, sem detalhes internos |
+| Recuperação | [C] Volume local; sem rotina operacional de backup encontrada | Backup e restauração verificada |
+| Retenção/exclusão | [D] Princípios documentados | Finalidade, prazo e procedimento executável |
+
+### Ofertas não estão anonimizadas apenas por omitirem nomes
+
+[C] O backend vincula ofertas a UserId; o Identity contém e-mail. Horário, plataforma e comportamento também permitem correlação.
+
+[I] Esse desenho deve ser tratado como informação vinculável a uma pessoa, e não como conjunto comprovadamente anônimo. A orientação da ANPD distingue anonimização de pseudonimização e considera possibilidade de reidentificação.
+Referência: https://www.gov.br/anpd/pt-br/centrais-de-conteudo/documentos-tecnicos-orientativos/nota-tecnica-no-12-2023-cgf-anpd-inep.pdf
+
+[C] O Android armazena trechos de OCR e endereços e pode incluí-los em logs de diagnóstico. SeenOfferSanitizer trata qualidade e consistência; não é um mecanismo de anonimização.
+
+Recomendação para a primeira ingestão: enviar uma projeção explícita dos campos necessários, sem serializar o objeto Android completo. Não enviar screenshots, texto OCR, endereços, coordenadas ou hashes derivados desses textos sem finalidade demonstrada.
+
+### Identidade exige decisão de produto
+
+Para histórico pessoal recuperável, será necessário algum vínculo durável de identidade. Para coleta estatística, o vínculo e o nível de detalhe podem ser diferentes.
+
+Uma chave fixa embutida no APK não fornece identidade individual confiável nem proteção suficiente contra abuso. Um UUID de instalação também não deve ser tratado como autenticação.
+
+A escolha entre conta, credencial por instalação ou outro modelo deve ser discutida e registrada em ADR, conforme as instruções do repositório. Nenhuma escolha foi implementada nesta missão.
+
+### Lacunas de identidade
+
+[C] Há tentativa de lockout no login, mas não foram encontradas configuração específica, verificação de e-mail ou limitação de cadastro.
+
+[C] Não foi encontrada configuração explícita de persistência das chaves de proteção dos tokens.
+
+[I] Migração de runtime ou configuração inadequada dessas chaves pode invalidar sessões. Tokens opacos do ASP.NET não devem ser presumidos compatíveis com uma implementação JWT Node.js.
+
+### Documentação de segurança desatualizada
+
+[C] docs/security/threat-model.md declara correlation ID, CORS restrito e health checks como fundação implementada. O pipeline atual não confirma todos esses controles.
+
+[C] O ADR de autenticação web prevê cookies seguros e CSRF para navegador. Ele não define o fluxo móvel encontrado.
+Referência: docs/decisions/0002-authentication-for-web.md.
+
+CORS não substitui autenticação e não é uma barreira de segurança para um cliente Android nativo.
+
+## 11. Estado dos testes
+
+Nenhum teste foi executado nesta auditoria. Não há resultado atual de aprovação, cobertura ou compilação.
+
+### Cobertura encontrada
+
+| Arquivo | Casos presentes |
+|---|---|
+| T/Trevvos.UnitTests/ApplicationDependencyInjectionTests.cs | Retorno da coleção de serviços |
+| T/Trevvos.UnitTests/KmOne/GetObservedOffersUseCaseTests.cs | Página zero; pageSize 0, −1 e 101 |
+| T/Trevvos.IntegrationTests/FoundationConfigurationTests.cs | Procura texto do Compose e do mapeamento de health |
+| T/Trevvos.IntegrationTests/KmOne/ObservedOfferRepositoryTests.cs | Isolamento por usuário; enriquecimento; concorrência; retry após enriquecimento |
+
+[C] Os testes de repositório acessam PostgreSQL real, inserem e removem registros. Exigem TREVVOS_TEST_DB_CONNECTION e recusam nome de banco diferente de trevvos_kmone_test.
+
+Essa proteção verifica o nome do banco; não comprova que o host seja um ambiente isolado. Por isso, executá-los seria incompatível com a restrição de não alterar dados nesta missão.
+
+[C] O teste de concorrência força dois contextos a lerem a mesma distância nula e verifica que o segundo SaveChangesAsync gera conflito. Ele não cobre todas as respostas HTTP nem a execução simultânea completa do método do repositório.
+
+[C] Os testes de fundação inspecionam strings em arquivos; não são testes HTTP.
+
+### Lacunas essenciais
+
+Não foram encontrados testes para:
+
+- autenticação e autorização HTTP;
+- criação com entrada inválida;
+- contrato JSON completo;
+- POSTs concorrentes;
+- arredondamento e precisão temporal;
+- conflitos em todos os campos imutáveis;
+- login, cadastro e duplicidade de conta;
+- falha de banco e formato de erro;
+- migrations em banco vazio;
+- fluxo Android → API → persistência → confirmação.
+
+### Scripts e CI
+
+[C] Há scripts de restore, build e teste. scripts/test.sh executa dotnet test --no-build.
+
+[C] O checkout atual contém apenas workflows das aplicações web. A referência local origin/main possui .github/workflows/backend-dotnet10.yml, com restore, build e teste.
+
+[I] Esse workflow não provisiona o PostgreSQL de testes nem define a conexão necessária para os testes locais de ofertas. Incorporá-los sem ajustar o ambiente de CI tende a produzir falha.
+
+[D] O documento Android de preparação do release registra uma execução anterior de 1.134 testes. Isso é evidência histórica documentada, não resultado desta missão nem garantia sobre o commit Android atual.
+
+## 12. Definição do menor MVP possível
+
+A primeira definição necessária é qual resultado o backend entregará.
+
+Uma API que recebe e preserva ofertas gera capacidade de coleta. Ela só entrega continuidade de histórico ao motorista quando houver consulta/restauração utilizável no Android.
+
+### Classificação proposta
+
+| Funcionalidade ou componente | Classe | Justificativa |
+|---|---|---|
+| Ingestão de oferta válida | A | Capacidade central do MVP de coleta |
+| Persistência durável | A | Confirmação de recebimento precisa ter significado |
+| Identidade estável da oferta | A | Permite reenvio seguro |
+| Idempotência no banco | A | Evita duplicação por retry ou concorrência |
+| Distância inicialmente nula | A | Captura parcial já faz parte do produto |
+| Enriquecimento posterior | A, se houver envio antecipado | Preserva informação descoberta depois |
+| Identificação/autorização do remetente | A | Necessária para integridade e isolamento definidos |
+| Validação, erros e limites de abuso | A | Condições mínimas de publicação |
+| Logs básicos e health | A | Operação e diagnóstico |
+| Backup e restauração | A | Preservação dos dados recebidos |
+| Testes de contrato e integridade | A | Reduzem regressões no comportamento crítico |
+| Integração Android com envio e confirmação | A | A API isolada não recebe ofertas automaticamente |
+| Pendências locais duráveis e retry limitado | A, para coleta offline confiável | Sem broker ou arquitetura distribuída |
+| GET paginado atual | B | Pode esperar no MVP estrito de coleta |
+| Consulta/restauração do histórico | A, se esse for o valor prometido | Necessária para continuidade ao usuário |
+| Cadastro/login por e-mail e senha | B, salvo identidade escolhida | Não obrigar contas sem necessidade |
+| Refresh e recuperação de conta | B, ou A se houver contas em uso | Depende do modelo de identidade |
+| Perfis de motorista/veículo no servidor | C | Não exigidos para receber a projeção mínima |
+| Cidade, eventos e recomendações remotas | C | Evolução de produto |
+| Leads, artigos e assistente público | C | Outro fluxo de valor |
+| Swagger | B | Útil; não requisito operacional central |
+| Worker separado | D | Nenhum trabalho real encontrado |
+| Contexto genérico vazio | D | Não oferece comportamento |
+| Camadas e interfaces para cada função | D | Preservar separação necessária, sem copiar a estrutura |
+| Envelope genérico de eventos | D | Contrato específico basta inicialmente |
+| RabbitMQ, event bus, microsserviços e Kubernetes | D | Sem necessidade demonstrada |
+| CQRS, cache e MongoDB | D | Nenhum problema atual exige esses componentes |
+
+### Estrutura conceitual suficiente
+
+Recomendação:
+
+Android com operação local
+        ↓ HTTPS
+Uma aplicação Node.js
+        ↓
+Um PostgreSQL
+
+Dentro da aplicação, bastam responsabilidades compreensíveis:
+
+- inicialização/configuração;
+- rotas e validação;
+- regras de ofertas;
+- acesso ao banco;
+- tratamento de erros;
+- testes essenciais.
+
+Isso pode ser organizado em poucos arquivos e pastas, com funções ou pequenos módulos. Não exige contêiner de DI, base repository, unidade de trabalho própria, mediador ou entidade com comportamento apenas para transportar dados.
+
+O primeiro MVP deve concluir uma fatia verificável: oferta válida no aparelho → envio autorizado → gravação durável → confirmação → reenvio sem duplicação.
+
+## 13. Comparação das alternativas Node.js
+
+A avaliação abaixo é contextual, considerando a pequena superfície funcional encontrada e a experiência profissional informada.
+
+| Critério | Módulos nativos | Express | Fastify | NestJS |
+|---|---|---|---|---|
+| Velocidade para este MVP | Cai ao implementar infraestrutura HTTP | Alta, pela experiência existente | Alta após familiarização com schemas/plugins | Alta para quem conhece; maior montagem inicial |
+| Complexidade inicial | Poucos pacotes, mais responsabilidades próprias | Baixa | Baixa a moderada | Moderada |
+| Quantidade de código | Maior para comportamento HTTP robusto | Pequena, com composição disciplinada | Pequena com schemas | Mais arquivos, decorators e configuração |
+| Validação | Implementação ou biblioteca adicional | Biblioteca e middleware explícitos | Integrada por schemas | ValidationPipe e DTOs configurados |
+| Segurança | Muito trabalho direto | Controles precisam ser compostos | Bons mecanismos, controles continuam necessários | Guards/pipes ajudam; segurança não é automática |
+| Testabilidade | Boa se separar servidor e regra | Boa, com testes HTTP e banco | Muito boa, com inject() | Muito boa, com ferramentas de teste e DI |
+| Manutenção | Risco de criar framework próprio | Boa em escopo pequeno | Boa com contratos explícitos | Boa em aplicação maior e equipe alinhada |
+| Compatibilidade Android | Igual, preservando HTTP/JSON | Igual | Igual | Igual |
+| Deploy Azure | Possível | Direto | Direto | Direto, com build/configuração |
+| Custo operacional | Depende principalmente de hospedagem e banco | Sem vantagem financeira presumida | Sem vantagem financeira presumida | Medir footprint se relevante |
+| Evolução | Exige disciplina crescente | Modularização incremental | Plugins e encapsulamento | Convenções e modularidade prontas |
+| Experiência existente | Excelente para Connect Lab | Maior vantagem imediata | Menor familiaridade informada | Forte experiência profissional |
+
+O HTTP nativo é de baixo nível; usar apenas node:http não elimina parser, limites, roteamento, validação, erros ou driver PostgreSQL.
+Referência: https://nodejs.org/api/http.html
+
+Express oferece tratamento de erros, inclusive integração com handlers assíncronos nas versões atuais, mas validação e controles operacionais continuam sendo responsabilidade da aplicação.
+Referências:
+- https://expressjs.com/en/guide/error-handling/
+- https://expressjs.com/en/advanced/best-practice-security/
+
+Fastify oferece validação/serialização por schema e injeção de requisições em testes. Isso o torna uma alternativa forte para uma API pequena orientada a contratos.
+Referências:
+- https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/
+- https://fastify.dev/docs/latest/Guides/Testing/
+
+NestJS fornece convenções, DI e ferramentas de teste; validação exige configuração apropriada.
+Referências:
+- https://docs.nestjs.com/techniques/validation
+- https://docs.nestjs.com/fundamentals/testing
+
+Recomendação preliminar: Express com TypeScript. Fastify merece consideração caso a equipe prefira schemas de entrada e saída como centro do contrato. NestJS pode ser escolhido pela familiaridade, mas a auditoria não encontrou complexidade que o torne necessário.
+
+TypeScript é vantajoso para contratos e manutenção, porém não substitui validação de entrada nem resolve precisão monetária. A versão Node.js deve ser uma linha LTS suportada pela hospedagem escolhida.
+Referência: https://nodejs.org/en/about/previous-releases
+
+## 14. Matriz de esforço de migração
+
+As classificações consideram implementação, verificação e compatibilidade. Não representam estimativas de horas.
+
+| Funcionalidade/componente | Esforço | Fundamentação |
+|---|---|---|
+| Health simples | Pequeno | Resposta HTTP constante |
+| Configuração e logs básicos | Pequeno | Poucos requisitos, com cuidado para segredos |
+| Validação e erros HTTP | Pequeno a médio | Código curto; decisões de contrato ainda pendentes |
+| Registrar oferta | Médio | SQL simples, mas idempotência, precisão e concorrência são críticas |
+| Listar ofertas | Pequeno | Filtro, ordenação e paginação conhecidos |
+| Enriquecer distância | Médio | Exige atualização condicional correta e testes concorrentes |
+| Preservar schema de ofertas | Médio | Mapear nomes, tipos, constraints e migrations aplicadas |
+| Cadastro/login novos, sem base existente | Médio | Segurança e ciclo de credenciais excedem duas rotas |
+| Preservar contas e sessões existentes | Grande, se existirem | Hashes Identity, IDs, tokens opacos e recuperação |
+| Converter regras e testes .NET | Médio | Regras pequenas, cobertura atual incompleta |
+| Integração Android inicial | Médio | Não há cliente atual; exige identidade, envio e confirmação |
+| Sincronização Android robusta | Médio a grande | Persistência de pendências, retomada, conflitos e dois estágios de oferta |
+| Restauração completa entre dispositivos | Grande | Requer identidade durável e reconciliação do modelo móvel |
+| Deploy Azure e recuperação inicial | Médio | Operação, configuração e restauração precisam ser demonstradas |
+| Worker ocioso e contexto vazio | Dispensável | Sem comportamento a portar |
+| Funcionalidades somente planejadas | Fora da migração inicial | Não há implementação a preservar |
+
+### Reaproveitar conceitualmente
+
+- identidade idempotente;
+- distinção entre criação, repetição e conflito;
+- oferta parcial;
+- proteção da distância conhecida;
+- isolamento por proprietário;
+- normalização temporal;
+- testes de invariantes e schema relacional.
+
+### Reimplementar
+
+- transporte HTTP;
+- validação ativa;
+- persistência e concorrência;
+- configuração, logs e erros;
+- migrations futuras;
+- identidade, se fizer parte do escopo aprovado;
+- integração Android, que não foi encontrada.
+
+### Adiar ou dispensar
+
+- estrutura de cinco projetos;
+- Worker sem trabalho;
+- contexto genérico vazio;
+- módulos .gitkeep;
+- contratos genéricos de eventos;
+- integrações futuras e infraestrutura distribuída.
+
+### Compatibilidade que merece proteção
+
+Preservar contratos existentes é obrigatório se houver consumidores em uso. Isso ainda não foi comprovado.
+
+Até esclarecer consumidores e dados, tratar como referências de compatibilidade:
+
+- rotas e nomes JSON;
+- 201 versus 200 em criação/repetição;
+- 409 para conflito;
+- distância nula;
+- IDs estáveis;
+- 404 para oferta de outro usuário;
+- ordem e formato da listagem;
+- precisão e interpretação temporal.
+
+### Preservação histórica segura
+
+Sugestão para missão posterior, sem execução agora:
+
+1. Inventariar e sanitizar todas as alterações locais, incluindo arquivos não rastreados.
+2. Criar um marco versionado que contenha efetivamente essa implementação.
+3. Registrar commit, contratos, migrations e testes como baseline.
+4. Manter o código .NET acessível no mesmo repositório durante a transição.
+5. Registrar a suspensão e a direção Node.js em ADR, sem apagar a história.
+
+Uma tag no HEAD atual não preservaria os arquivos não rastreados. Um git diff isolado também seria insuficiente para capturá-los.
+
+## 15. Infraestrutura inicial recomendada
+
+### O que existe localmente
+
+[C] Foram encontrados:
+
+| Contêiner | Imagem | Exposição observada |
+|---|---|---|
+| trevvos-platform-api-1 | trevvos-platform-api | Loopback, porta 8080 |
+| trevvos-platform-insights-1 | kmone-insights:dev | Loopback, porta 13000 |
+| trevvos-platform-rabbitmq-1 | rabbitmq:4-management-alpine | Gerenciamento em loopback |
+| trevvos-platform-postgres | postgres:17-alpine | Loopback, porta 5432 |
+
+[C] Os labels apontam para o diretório principal e os arquivos:
+
+docker-compose.yml
+compose.local.yml
+
+[C] compose.local.yml não está presente na árvore inspecionada. O Compose raiz atual não declara API, insights ou RabbitMQ.
+
+[?] Não foi identificado o commit executado nas imagens. O nome kmone-insights não comprova framework, contrato ou participação no Android.
+
+Os contêineres foram preservados integralmente.
+
+### Comparação conceitual na Azure
+
+| Opção | Vantagem inicial | Custo/complexidade a considerar | Avaliação |
+|---|---|---|---|
+| App Service Linux | Hospeda aplicação Node convencional com pouca operação de sistema | Plano com custo recorrente; recursos dependem do tier | Primeiro candidato |
+| Container Apps | Revisions, containers e possibilidade de escala a zero | Imagem, registry, cold start e configuração de escala | Alternativa, se containerização trouxer benefício imediato |
+| VM com aplicação e banco | Controle e possível consolidação de recursos | Patches, TLS, disponibilidade, backups e recuperação sob responsabilidade própria | Menos simples operacionalmente |
+| Functions | Adequado a execuções orientadas a função | Modelo de execução e conexões precisam ser avaliados | Sem necessidade demonstrada para esta API |
+
+App Service suporta Node.js e variáveis de ambiente por configuração da aplicação.
+Referências:
+- https://learn.microsoft.com/en-us/azure/app-service/configure-language-nodejs
+- https://learn.microsoft.com/azure/app-service/configure-common
+
+Container Apps oferece escala a zero e gerenciamento por revisões; isso não elimina o custo do banco e de outros recursos.
+Referências:
+- https://learn.microsoft.com/en-us/azure/container-apps/scale-app
+- https://learn.microsoft.com/azure/container-apps/revisions
+
+### Configuração inicial proposta
+
+Recomendação:
+
+- uma aplicação Node.js;
+- PostgreSQL gerenciado, se compatível com o orçamento;
+- HTTPS obrigatório;
+- segredos fora do repositório;
+- usuário de banco com permissões proporcionais;
+- logs estruturados em stdout;
+- alerta básico de falha e acompanhamento de disponibilidade;
+- backup com restauração verificada;
+- artefato de implantação identificável;
+- possibilidade de republicar a versão anterior.
+
+Azure Database for PostgreSQL Flexible Server oferece backups automáticos e restauração para um ponto no tempo dentro da retenção configurada. Isso precisa ser acompanhado de um procedimento testado de recuperação.
+Referência: https://learn.microsoft.com/en-us/azure/postgresql/backup-restore/concepts-backup-restore
+
+Não é necessário tornar Docker obrigatório para publicar a primeira versão no App Service. Ele pode entrar quando contribuir para reprodução, aprendizado ou operação.
+
+### CI/CD e rollback
+
+Uma pipeline inicial deve:
+
+1. instalar versões fixadas pelo lockfile;
+2. verificar TypeScript;
+3. executar testes essenciais com banco isolado;
+4. produzir artefato;
+5. publicar em etapa controlada;
+6. verificar saúde e fluxo autorizado;
+7. permitir republicação do artefato anterior.
+
+Deployment slots do App Service exigem tiers específicos; não devem ser presumidos disponíveis no plano mais barato.
+Referência: https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots
+
+Rollback de aplicação não desfaz automaticamente alterações de dados. Migrations iniciais devem privilegiar compatibilidade e recuperação, sem remoções destrutivas durante a transição.
+
+[?] Sem região, orçamento, volume e requisitos de disponibilidade, não há base para indicar SKU ou preço responsável.
+
+## 16. Riscos e bloqueios
+
+| Prioridade | Achado | Implicação |
+|---|---|---|
+| Alta | [C] Implementação fora dos commits | Risco de perda e de auditorias futuras omitirem comportamento |
+| Alta | [C] Android sem integração encontrada | API publicada isoladamente não conclui coleta |
+| Alta | [?] Finalidade e identidade não definidas | Impede fechar segurança, privacidade e contrato mínimo |
+| Alta | [?] Dados e consumidores existentes desconhecidos | Não permite descartar compatibilidade |
+| Alta | [C] Validação de criação não ativada no pipeline encontrado | Dados inválidos podem alcançar persistência |
+| Alta | [C] Ofertas vinculadas a usuário | Não prometer anonimização sem desenho e verificação |
+| Média | [C] Modelo Android mais rico | Risco de confundir distância estimada com observada |
+| Média | [I] Diferenças de precisão | Falsos conflitos ou perda de informação |
+| Média | [C] Infraestrutura em execução diferente dos arquivos | Risco operacional ao reutilizar Compose sem reconciliação |
+| Média | [C] Dois Compose e portas distintas | Configuração local ambígua |
+| Média | [C] Documentação e implementação divergentes | Mentor ou agente pode operar com premissas erradas |
+| Média | [C] Testes sem ambiente CI correspondente | Migração pode parecer quebrada por falta de infraestrutura |
+| Média | [?] Versão publicada não vinculada ao checkout | Impacto sobre usuários não pode ser quantificado |
+
+Há também incompatibilidade concreta no portal Angular atual: seu HealthService consulta /health/live na porta 5211 em desenvolvimento; a API atual mapeia /health, com perfil local na porta 5127.
+
+Referências:
+- src/frontend/trevvos-web/src/app/core/health/health.service.ts
+- src/frontend/trevvos-web/src/environments/environment.ts
+- B/Trevvos.Api/Properties/launchSettings.json
+
+Esses pontos não bloqueiam a discussão de arquitetura. Bloqueiam afirmações de que a migração já pode substituir uma produção conhecida com segurança.
+
+## 17. Oportunidades de evolução pedagógica
+
+Foram encontrados os currículos locais em:
+
+- C:/dev/PROJETOS/software-mastery-roadmap/docs/production-engineering/README.md
+- C:/dev/PROJETOS/software-mastery-roadmap/docs/production-engineering/curriculum.json
+- C:/dev/PROJETOS/software-mastery-roadmap/docs/engenharia-avancada/README.md
+
+[C] O currículo de produção ainda usa OrderOps e AWS como contexto. Ele não foi alterado nem deve ser interpretado como definição de cloud para o KM One.
+
+| Etapa | Conceitos e aplicação no KM One | Evidência esperada |
+|---|---|---|
+| Primeira fatia HTTP | Runtime, call stack, heap, event loop, Promises e async/await | Proprietário explica o caminho da requisição e o que acontece durante I/O |
+| Persistência | Modelagem relacional, PostgreSQL, chaves e constraints | Demonstra gravação e rejeição de duplicidade |
+| Integridade | Transações, concorrência, locks e idempotência | Experimento com requisições concorrentes em banco isolado |
+| Código sustentável | Responsabilidades, DI manual e SOLID | Mudança de regra sem acoplamento desnecessário |
+| Testes | Testes automatizados, TDD e Result Pattern quando úteis | Regressão reproduzida e protegida por teste |
+| Operação inicial | Azure, CI/CD, logs, backup e rollback | Publicação e recuperação demonstradas |
+| Diagnóstico | Garbage collection, profiling, heap e métricas | Hipótese sustentada por medição |
+| Volume real | Índices, query plans e otimização | Comparação de consultas antes/depois |
+| Processamento de dados | Streams e backpressure | Exportação controlada sem carregar todo o histórico em memória |
+| CPU relevante | Worker threads | Benchmark isolado demonstrando necessidade |
+| Crescimento de domínio | Entidades, arquitetura modular, Clean Architecture e DDD | Fronteiras justificadas por mudanças reais |
+| Observabilidade | OpenTelemetry, métricas e distributed tracing | Correlação demonstrada onde existirem fronteiras úteis |
+| Resiliência | Timeouts, retries, limites e gestão de incidentes | Recuperação e diagnóstico em ambiente de laboratório |
+| Segurança | DevSecOps, análise de dependências, segredos e imagens | Evidência de prevenção e tratamento de achados |
+| Novas necessidades | Cache e MongoDB | Comparação baseada em acesso e consistência exigidos |
+| Engenharia avançada | Mensageria, assíncrono, EDA e CQRS | Problema que justifique cada mecanismo |
+| Distribuição | Sistemas distribuídos, microsserviços e Kubernetes | Experimentos isolados; extração somente com razão concreta |
+| Integrações futuras | MCP, agentes de IA e AIOps | Autorização, auditoria e avaliação antes de automação operacional |
+
+### Aplicação do método
+
+Para cada incremento:
+
+1. Conceito: o proprietário explica o problema e prevê o comportamento.
+2. Implementação: participa de uma mudança pequena e compreensível.
+3. Verificação: executa testes e interpreta evidências.
+4. Evolução: decide o próximo passo a partir do que foi observado.
+
+Codex pode preparar investigações, revisar código e auxiliar na execução. O domínio técnico precisa ser demonstrado pelo proprietário, sem ser atribuído automaticamente porque uma ferramenta produziu a implementação.
+
+Ambientes isolados: testes de carga, falhas de banco, exaustão de conexões, profiling invasivo, injeção de latência, chaos engineering, restauração e experimentos distribuídos. Não direcionar cargas ou falhas artificiais aos usuários reais.
+
+## 18. Recomendação técnica fundamentada
+
+A direção recomendada para discussão com o mentor é:
+
+Uma aplicação Node.js com TypeScript e Express, um PostgreSQL e publicação inicial no Azure App Service, preservando apenas os comportamentos necessários ao fluxo escolhido.
+
+Essa proposta se apoia em quatro fatos:
+
+- a superfície funcional atual é pequena;
+- há experiência profissional relevante em Express e TypeScript;
+- as garantias mais importantes estão nas regras e no banco;
+- o Android precisa de uma integração nova, independentemente do framework.
+
+Fastify é uma alternativa próxima, especialmente se o projeto preferir contratos por schema. NestJS pode atender bem, mas não precisa ser adotado para reproduzir a separação da solução .NET.
+
+A migração deve ser guiada por testes de comportamento:
+
+- uma oferta continua sendo a mesma após retry;
+- distância desconhecida continua representada por null;
+- enriquecimento não apaga informação;
+- concorrência não sobrescreve distância conhecida;
+- um usuário não acessa ofertas de outro;
+- precisão não transforma repetição válida em conflito;
+- o Android permanece funcional sem rede.
+
+Antes da implementação, a próxima decisão precisa fechar qual valor será entregue e quais dados serão enviados. Depois disso, cabe registrar a direção em ADR e desenvolver uma única fatia completa com participação do proprietário.
+
+## 19. Perguntas que ainda precisam ser respondidas
+
+1. Qual é o primeiro valor do backend: coleta para análise, backup pessoal, restauração de histórico ou consulta entre dispositivos?
+2. A versão publicada atualmente corresponde a qual versionCode, commit e artefato Android?
+3. Existe algum consumidor da API .NET fora do checkout Android analisado?
+4. Há contas ou ofertas persistidas que precisam ser preservadas? Em quais ambientes?
+5. O volume PostgreSQL local contém dados reais, testes ou ambos?
+6. Qual identidade deve autorizar o envio: conta, instalação ou outro vínculo?
+7. O que exatamente significa distanceKm no contrato?
+8. Distâncias estimadas serão aceitas? Como serão diferenciadas das capturadas?
+9. Preço zero, correções posteriores e plataformas desconhecidas serão permitidos?
+10. Qual será a precisão oficial de dinheiro, distância e instante de observação?
+11. O primeiro MVP exige consulta/restauração no Android ou somente ingestão confirmada?
+12. Haverá envio apenas de novas ofertas ou também do histórico já existente no aparelho?
+13. Qual finalidade, retenção e procedimento de exclusão serão apresentados ao usuário?
+14. Qual orçamento mensal, região Azure e expectativa de disponibilidade orientam a hospedagem?
+15. O contêiner kmone-insights tem alguma função que ainda deva ser considerada, ou é exclusivamente um experimento anterior?
+
+Auditoria encerrada. Nenhuma implementação foi iniciada e o estado local foi preservado durante a investigação.
