@@ -1,0 +1,1 @@
+export const DATA_SHARING_DISCLOSURE_VERSION = '1';

@@ -4,6 +4,8 @@ import { AppService } from './app.service.js';
 import { ConfigModule } from '@nestjs/config';
 import { parsePort } from './config/port.config.js';
 import { DatabaseModule } from './database/database.module.js';
+import { IdentityModule } from './identity/identity.module.js';
+import { DriversModule } from './drivers/drivers.module.js';
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { DatabaseModule } from './database/database.module.js';
       }),
     }),
     DatabaseModule,
+    IdentityModule,
+    DriversModule,
   ],
   controllers: [AppController],
   providers: [AppService],
