@@ -82,8 +82,10 @@ jobs:
           --health-retries 12
     env:
       DATABASE_URL: postgresql://kmone_ci:kmone_ci_fixture@127.0.0.1:55432/kmone_ci?sslmode=disable
+      DBMATE_MIGRATIONS_DIR: ./migrations
       DBMATE_NO_DUMP_SCHEMA: "true"
       DBMATE_STRICT: "true"
+      DBMATE_MIGRATION_LOCK: "true"
     defaults:
       run:
         working-directory: src/backend
