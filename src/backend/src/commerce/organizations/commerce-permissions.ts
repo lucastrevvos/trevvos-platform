@@ -15,5 +15,5 @@ export function hasCommercePermission(
   role: CommerceRole,
   permission: CommercePermission,
 ): boolean {
-  return permissions[role]?.includes(permission) === true;
+  return Object.hasOwn(permissions, role) && permissions[role].includes(permission);
 }
