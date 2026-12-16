@@ -92,9 +92,9 @@ describe('Collective offers (integration)', () => {
     await send(f.token, f.offer).expect(403);
   });
 
-  it('rejects offers under a legacy manual grant', async () => {
+  it.each(['1', '2'])('rejects offers under legacy grant %s', async (version) => {
     const f = await fixture(true);
-    await db.query('UPDATE public.drivers SET disclosure_version = $1 WHERE user_id = $2', ['1', f.userId]);
+    await db.query('UPDATE public.drivers SET disclosure_version = $1 WHERE user_id = $2', [version, f.userId]);
     await send(f.token, f.offer).expect(403);
   });
 
