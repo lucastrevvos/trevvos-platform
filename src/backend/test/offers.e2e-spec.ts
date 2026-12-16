@@ -6,6 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { DatabaseService } from '../src/database/database.service.js';
 import { DriversService } from '../src/drivers/drivers.service.js';
+import { DATA_SHARING_DISCLOSURE_VERSION } from '../src/drivers/data-sharing.config.js';
 import { AccessTokenService } from '../src/identity/auth/access-token.service.js';
 
 describe('Collective offers (integration)', () => {
@@ -51,7 +52,7 @@ describe('Collective offers (integration)', () => {
       [sessionId, userId],
     );
     const driver = await drivers.register(userId);
-    if (authorized) await drivers.authorizeDataSharing(userId, '1');
+    if (authorized) await drivers.authorizeDataSharing(userId, DATA_SHARING_DISCLOSURE_VERSION);
     const status = await drivers.getDataSharingAuthorization(userId);
     const time = await db.query<{ now: Date }>('SELECT clock_timestamp() AS now');
     const observedAt = new Date(time.rows[0].now.getTime() + 10).toISOString();
@@ -91,6 +92,12 @@ describe('Collective offers (integration)', () => {
     await send(f.token, f.offer).expect(403);
   });
 
+  it.each(['1', '2'])('rejects offers under legacy grant %s', async (version) => {
+    const f = await fixture(true);
+    await db.query('UPDATE public.drivers SET disclosure_version = $1 WHERE user_id = $2', [version, f.userId]);
+    await send(f.token, f.offer).expect(403);
+  });
+
   it('records only the authenticated driver and deduplicates concurrent submissions', async () => {
     const f = await fixture(true);
     const responses = await Promise.all([
@@ -109,6 +116,7 @@ describe('Collective offers (integration)', () => {
   it('rejects raw or identifying fields and old offers', async () => {
     const f = await fixture(true);
     await send(f.token, { ...f.offer, rawText: 'fixture' }).expect(400);
+    await send(f.token, { ...f.offer, cityIbgeCode: '9999999' }).expect(400);
     await send(f.token, { ...f.offer, driverId: randomUUID() }).expect(400);
     await send(f.token, { ...f.offer, observedAt: '2020-01-01T00:00:00.000Z' }).expect(403);
   });
@@ -119,7 +127,7 @@ describe('Collective offers (integration)', () => {
     await send(f.token, f.offer).expect(403);
     // Ensure the next authorization has a distinct millisecond representation.
     await db.query('SELECT pg_sleep(0.01)');
-    await drivers.authorizeDataSharing(f.userId, '1');
+    await drivers.authorizeDataSharing(f.userId, DATA_SHARING_DISCLOSURE_VERSION);
     await send(f.token, f.offer).expect(403);
   });
 

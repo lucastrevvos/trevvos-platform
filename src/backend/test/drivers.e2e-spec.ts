@@ -213,6 +213,32 @@ describe('DriversService (integration)', () => {
     expect(await service.canShareData(userId)).toBe(false);
   });
 
+  it.each(['1', '2'])('should reject legacy disclosure %s', async (version) => {
+    const userId = await createUser();
+    await service.register(userId);
+    await expect(service.authorizeDataSharing(userId, version)).rejects.toBeInstanceOf(BadRequestException);
+    expect(await service.canShareData(userId)).toBe(false);
+  });
+
+  it.each(['1', '2'])('should require explicit reauthorization of legacy grant %s', async (version) => {
+    const userId = await createUser();
+    await service.register(userId);
+    await database.query(
+      `UPDATE public.drivers
+       SET disclosure_version = $1,
+           data_sharing_authorized_at = clock_timestamp() - interval '1 day'
+       WHERE user_id = $2`,
+      [version, userId],
+    );
+    const legacy = await service.getDataSharingAuthorization(userId);
+    expect(await service.canShareData(userId)).toBe(false);
+    await service.authorizeDataSharing(userId, DATA_SHARING_DISCLOSURE_VERSION);
+    const current = await service.getDataSharingAuthorization(userId);
+    expect(current?.disclosureVersion).toBe(DATA_SHARING_DISCLOSURE_VERSION);
+    expect(current!.authorizedAt!.getTime()).toBeGreaterThan(legacy!.authorizedAt!.getTime());
+    expect(await service.canShareData(userId)).toBe(true);
+  });
+
   it('should deny sharing with an outdated authorization', async () => {
     const userId = await createUser();
 

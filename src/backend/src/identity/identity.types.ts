@@ -10,4 +10,5 @@ export interface User {
   email: string | null;
   displayName: string | null;
   createdAt: Date;
+  localOwnerKey?: string | null;
 }

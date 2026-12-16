@@ -10,8 +10,12 @@ import { DatabaseService } from '../database/database.service.js';
 import { DATA_SHARING_DISCLOSURE_VERSION } from '../drivers/data-sharing.config.js';
 import type { AuthenticationContext } from '../identity/auth/authentication.guard.js';
 import type { OfferDto } from './offer.dto.js';
+import { isKnownMunicipality } from './ibge-municipalities.js';
 
 export function validateOffer(offer: OfferDto): void {
+  if (!isKnownMunicipality(offer.cityIbgeCode)) {
+    throw new BadRequestException('Unknown IBGE municipality code');
+  }
   for (const [value, source] of [
     [offer.pickupDistanceM, offer.pickupDistanceSource],
     [offer.tripDistanceM, offer.tripDistanceSource],
