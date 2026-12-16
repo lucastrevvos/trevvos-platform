@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 
 import { DatabaseService } from '../../database/database.service.js';
@@ -21,7 +22,22 @@ export class PostgresIdentityRepository implements IdentityRepository {
       [id],
     );
 
-    return result.rows[0];
+    const user = result.rows[0];
+    if (!user) return undefined;
+
+    // Derive only from a verified external identity, not email or a database UUID.
+    // The digest is for local history continuity, never for authentication.
+    const identities = await this.database.query<{ subject: string }>(
+      `SELECT subject FROM identity.external_identities
+       WHERE user_id = $1 AND issuer = $2 LIMIT 2`,
+      [id, 'https://accounts.google.com'],
+    );
+    const localOwnerKey = identities.rows.length === 1
+      ? createHash('sha256')
+          .update(JSON.stringify(['kmone-local-owner-v2', 'https://accounts.google.com', identities.rows[0].subject]))
+          .digest('hex')
+      : null;
+    return { ...user, localOwnerKey };
   }
 
   async provision(identity: ExternalIdentity): Promise<User> {
