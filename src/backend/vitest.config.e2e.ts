@@ -8,7 +8,9 @@ export default defineConfig({
     root: './',
     include: ['**/*.e2e-spec.ts'],
     setupFiles: ['./test/setup-e2e.ts'],
-    // Bound concurrent Nest applications and database pools; individual concurrency tests still run in parallel.
+    // Limit local Neon-backed suites to two workers (TC-003: 75/75 passed on retry).
+    // CI uses vitest.config.e2e-ci.ts with a disposable PostgreSQL service.
+    // Explicit Promise.all concurrency scenarios remain parallel.
     maxWorkers: 2,
     testTimeout: 30000,
     hookTimeout: 30000,
