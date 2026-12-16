@@ -213,14 +213,14 @@ describe('DriversService (integration)', () => {
     expect(await service.canShareData(userId)).toBe(false);
   });
 
-  it('should reject a new authorization using the legacy manual disclosure', async () => {
+  it.each(['1', '2'])('should reject legacy disclosure %s', async (version) => {
     const userId = await createUser();
     await service.register(userId);
-    await expect(service.authorizeDataSharing(userId, '1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.authorizeDataSharing(userId, version)).rejects.toBeInstanceOf(BadRequestException);
     expect(await service.canShareData(userId)).toBe(false);
   });
 
-  it('should require explicit reauthorization of a legacy manual grant', async () => {
+  it.each(['1', '2'])('should require explicit reauthorization of legacy grant %s', async (version) => {
     const userId = await createUser();
     await service.register(userId);
     await database.query(
@@ -228,7 +228,7 @@ describe('DriversService (integration)', () => {
        SET disclosure_version = $1,
            data_sharing_authorized_at = clock_timestamp() - interval '1 day'
        WHERE user_id = $2`,
-      ['1', userId],
+      [version, userId],
     );
     const legacy = await service.getDataSharingAuthorization(userId);
     expect(await service.canShareData(userId)).toBe(false);
