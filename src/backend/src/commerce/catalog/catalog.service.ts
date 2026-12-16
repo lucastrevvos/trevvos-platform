@@ -107,6 +107,19 @@ export class CatalogService {
     });
   }
 
+  async requireVariant(
+    client: PoolClient,
+    organizationId: string,
+    variantId: string,
+  ): Promise<void> {
+    const result = await client.query(
+      `SELECT id FROM commerce.product_variants
+       WHERE organization_id = $1 AND id = $2`,
+      [organizationId, variantId],
+    );
+    if (result.rowCount !== 1) throw new NotFoundException();
+  }
+
   private async findProduct(
     client: PoolClient,
     organizationId: string,
