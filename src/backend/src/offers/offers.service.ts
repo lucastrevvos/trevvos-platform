@@ -16,6 +16,9 @@ export function validateOffer(offer: OfferDto): void {
   if (!isKnownMunicipality(offer.cityIbgeCode)) {
     throw new BadRequestException('Unknown IBGE municipality code');
   }
+  if (offer.citySource !== 'detected' && offer.citySource !== 'declared') {
+    throw new BadRequestException('Invalid municipality source');
+  }
   for (const [value, source] of [
     [offer.pickupDistanceM, offer.pickupDistanceSource],
     [offer.tripDistanceM, offer.tripDistanceSource],
@@ -40,7 +43,7 @@ export function offerHash(offer: OfferDto): string {
   return createHash('sha256')
     .update(JSON.stringify([
       offer.authorizationAt, offer.observedAt, offer.platform,
-      offer.cityIbgeCode, offer.fareCents,
+      offer.cityIbgeCode, offer.citySource, offer.fareCents,
       offer.pickupDistanceM, offer.tripDistanceM,
       offer.pickupDurationS, offer.tripDurationS,
       offer.pickupDistanceSource, offer.tripDistanceSource,
@@ -69,9 +72,11 @@ export class OffersService {
       );
       if (session.rowCount !== 1) throw new UnauthorizedException();
 
-      const driver = await client.query<{ id: string }>(
-        `SELECT id FROM public.drivers
+      const driver = await client.query<{ id: string; declared_city_valid: boolean }>(
+        `SELECT id, (work_city_ibge_code = $5 AND $4::timestamptz >= work_city_updated_at) AS declared_city_valid
+         FROM public.drivers
          WHERE user_id = $1
+           AND work_city_ibge_code IS NOT NULL
            AND data_sharing_authorized_at IS NOT NULL
            AND data_sharing_revoked_at IS NULL
            AND disclosure_version = $2
@@ -79,7 +84,7 @@ export class OffersService {
            AND $4::timestamptz >= data_sharing_authorized_at
          FOR UPDATE`,
         [auth.userId, DATA_SHARING_DISCLOSURE_VERSION,
-          offer.authorizationAt, offer.observedAt],
+          offer.authorizationAt, offer.observedAt, offer.cityIbgeCode],
       );
       const driverId = driver.rows[0]?.id;
       if (!driverId) throw new ForbiddenException('Current sharing authorization required');
@@ -94,6 +99,10 @@ export class OffersService {
           throw new ConflictException('Event ID already used');
         }
         return { eventId: offer.eventId, status: 'duplicate' as const };
+      }
+
+      if (offer.citySource === 'declared' && driver.rows[0]?.declared_city_valid !== true) {
+        throw new BadRequestException('Declared municipality differs from current driver profile');
       }
 
       // The client clock is untrusted. Accept only recent observations with
@@ -114,13 +123,13 @@ export class OffersService {
            observed_at, platform, city_ibge_code, fare_cents,
            pickup_distance_m, trip_distance_m, pickup_duration_s, trip_duration_s,
            pickup_distance_source, trip_distance_source,
-           pickup_duration_source, trip_duration_source, payload_hash
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+           pickup_duration_source, trip_duration_source, payload_hash, city_source
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
         [driverId, offer.eventId, offer.authorizationAt, DATA_SHARING_DISCLOSURE_VERSION,
           offer.observedAt, offer.platform, offer.cityIbgeCode, offer.fareCents,
           offer.pickupDistanceM, offer.tripDistanceM, offer.pickupDurationS,
           offer.tripDurationS, offer.pickupDistanceSource, offer.tripDistanceSource,
-          offer.pickupDurationSource, offer.tripDurationSource, hash],
+          offer.pickupDurationSource, offer.tripDurationSource, hash, offer.citySource],
       );
       return { eventId: offer.eventId, status: 'recorded' as const };
     });
