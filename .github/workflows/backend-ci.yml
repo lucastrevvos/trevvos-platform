@@ -61,3 +61,43 @@ jobs:
 
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  integration:
+    name: PostgreSQL integration tests (isolated)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: kmone_ci
+          POSTGRES_PASSWORD: kmone_ci_fixture
+          POSTGRES_DB: kmone_ci
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U kmone_ci -d kmone_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://kmone_ci:kmone_ci_fixture@127.0.0.1:55432/kmone_ci?sslmode=disable
+      DBMATE_NO_DUMP_SCHEMA: "true"
+      DBMATE_STRICT: "true"
+    defaults:
+      run:
+        working-directory: src/backend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/backend/package-lock.json
+      - run: npm ci
+      - name: Apply actual migrations to disposable database
+        run: npx --no-install dbmate --env DATABASE_URL --env-file /dev/null migrate
+      - name: Execute integration tests
+        run: npx --no-install vitest run --config ./vitest.config.e2e-ci.ts
