@@ -34,6 +34,9 @@ export class OfferDto {
   @Matches(/^\d{7}$/)
   cityIbgeCode!: string;
 
+  @IsIn(['detected', 'declared'])
+  citySource!: 'detected' | 'declared';
+
   @IsInt()
   @Min(1)
   @Max(1000000)
