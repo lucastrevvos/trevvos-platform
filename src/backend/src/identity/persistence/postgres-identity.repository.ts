@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { deriveLocalOwnerKey } from '../local-owner-key.js';
 import { Injectable } from '@nestjs/common';
 
 import { DatabaseService } from '../../database/database.service.js';
@@ -33,9 +33,7 @@ export class PostgresIdentityRepository implements IdentityRepository {
       [id, 'https://accounts.google.com'],
     );
     const localOwnerKey = identities.rows.length === 1
-      ? createHash('sha256')
-          .update(JSON.stringify(['kmone-local-owner-v2', 'https://accounts.google.com', identities.rows[0].subject]))
-          .digest('hex')
+      ? deriveLocalOwnerKey('https://accounts.google.com', identities.rows[0].subject)
       : null;
     return { ...user, localOwnerKey };
   }
