@@ -6,6 +6,7 @@ import { parsePort } from './config/port.config.js';
 import { DatabaseModule } from './database/database.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { DriversModule } from './drivers/drivers.module.js';
+import { OffersModule } from './offers/offers.module.js';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { DriversModule } from './drivers/drivers.module.js';
     DatabaseModule,
     IdentityModule,
     DriversModule,
+    OffersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
