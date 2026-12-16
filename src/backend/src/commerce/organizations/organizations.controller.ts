@@ -16,7 +16,10 @@ import {
   AuthenticationGuard,
   type AuthenticatedRequest,
 } from '../../identity/auth/authentication.guard.js';
-import { OrganizationsService } from './organizations.service.js';
+import {
+  OrganizationsService,
+  type Organization,
+} from './organizations.service.js';
 
 class CreateOrganizationDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -44,13 +47,13 @@ export class OrganizationsController {
   create(
     @Req() request: AuthenticatedRequest,
     @Body() dto: CreateOrganizationDto,
-  ) {
+  ): Promise<Organization> {
     return this.organizations.create(this.userId(request), dto.name);
   }
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list(@Req() request: AuthenticatedRequest) {
+  list(@Req() request: AuthenticatedRequest): Promise<Organization[]> {
     return this.organizations.listForUser(this.userId(request));
   }
 
