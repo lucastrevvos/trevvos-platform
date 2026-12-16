@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsDefined,
   IsInt,
+  IsObject,
   IsString,
   Length,
   Matches,
@@ -47,6 +48,7 @@ export class CreateProductDto {
   name: string;
 
   @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => VariantDto)
   variant: VariantDto;
