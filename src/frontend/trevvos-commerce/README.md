@@ -13,4 +13,4 @@ Try creating an organization, creating a product with a variant, adding another 
 
 Next: guarded local integration using real Commerce endpoints and synthetic accounts, browser identity/session design, accessibility and browser E2E, deployment review. No production token pasted into browser, no client storage for credentials. Do not deploy this demo as the commercial application.
 
-Build: npm run build. Lockfile derived from the existing KM One landing lock with only reachable React/Vite dependencies, exact versions. CI validates npm ci/build. Existing frontend apps untouched.
+Build: npm run build. Exact locked React and TypeScript/Vite versions taken from the current Trevvos web and backend locks, with lucide-react from the existing KM One landing. The first older toolchain failed audit and was replaced. CI validates npm ci, tests, build and full dependency audit; do not use the preview until CI passes. Existing frontend apps untouched.
