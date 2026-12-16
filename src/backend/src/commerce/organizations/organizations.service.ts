@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service.js';
 
-interface Organization {
+export interface Organization {
   id: string;
   name: string;
   createdAt: Date;
