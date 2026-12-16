@@ -1,0 +1,83 @@
+name: Backend Migration CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/backend/migrations/**'
+      - 'src/backend/package-lock.json'
+      - '.github/workflows/backend-migrations-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/backend/migrations/**'
+      - 'src/backend/package-lock.json'
+      - '.github/workflows/backend-migrations-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  migration-roundtrip:
+    name: PostgreSQL migration roundtrip
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: commerce_ci
+          POSTGRES_PASSWORD: disposable_ci_only
+          POSTGRES_DB: commerce_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U commerce_ci -d commerce_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DBMATE_MIGRATIONS_DIR: ./migrations
+      DBMATE_NO_DUMP_SCHEMA: 'true'
+      DBMATE_STRICT: 'true'
+    defaults:
+      run:
+        working-directory: src/backend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/backend/package-lock.json
+      - run: npm ci
+      - name: Apply all migrations, revert latest, then reapply
+        env:
+          DATABASE_URL: postgres://commerce_ci:disposable_ci_only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/commerce_ci?sslmode=disable
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          sql() {
+            docker exec "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U commerce_ci -d commerce_ci -Atc "$1"
+          }
+          migrate() {
+            ./node_modules/.bin/dbmate --env DATABASE_URL --env-file /dev/null "$@"
+          }
+          migrate migrate
+          before="$(sql 'SELECT version FROM public.schema_migrations ORDER BY version')"
+          test -n "$before"
+          latest="$(printf '%s\n' "$before" | tail -1)"
+          migrate rollback
+          after="$(sql 'SELECT version FROM public.schema_migrations ORDER BY version')"
+          test "$after" = "$(printf '%s\n' "$before" | sed '$d')"
+          if [ "$latest" = 20261216141500 ]; then
+            test "$(sql "SELECT to_regnamespace('commerce') IS NULL")" = t
+          fi
+          migrate migrate
+          test "$(sql 'SELECT version FROM public.schema_migrations ORDER BY version')" = "$before"
+          if [ "$latest" = 20261216141500 ]; then
+            test "$(sql "SELECT to_regclass('commerce.organizations') IS NOT NULL AND to_regclass('commerce.organization_members') IS NOT NULL")" = t
+          fi
+          echo "Migration roundtrip passed for $latest on disposable PostgreSQL."

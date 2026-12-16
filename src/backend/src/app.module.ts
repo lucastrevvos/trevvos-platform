@@ -7,6 +7,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { DriversModule } from './drivers/drivers.module.js';
 import { OffersModule } from './offers/offers.module.js';
+import { CommerceModule } from './commerce/commerce.module.js';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { OffersModule } from './offers/offers.module.js';
     IdentityModule,
     DriversModule,
     OffersModule,
+    CommerceModule,
   ],
   controllers: [AppController],
   providers: [AppService],
