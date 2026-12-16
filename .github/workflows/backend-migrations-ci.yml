@@ -37,7 +37,6 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgres://commerce_ci:disposable_ci_only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/commerce_ci?sslmode=disable
       DBMATE_MIGRATIONS_DIR: ./migrations
       DBMATE_NO_DUMP_SCHEMA: 'true'
       DBMATE_STRICT: 'true'
@@ -56,6 +55,7 @@ jobs:
       - run: npm ci
       - name: Apply all migrations, revert latest, then reapply
         env:
+          DATABASE_URL: postgres://commerce_ci:disposable_ci_only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/commerce_ci?sslmode=disable
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
