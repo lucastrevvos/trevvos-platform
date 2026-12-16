@@ -52,6 +52,7 @@ describe('Collective offers (integration)', () => {
       [sessionId, userId],
     );
     const driver = await drivers.register(userId);
+    await drivers.setWorkCity(userId, sessionId, '4205407');
     if (authorized) await drivers.authorizeDataSharing(userId, DATA_SHARING_DISCLOSURE_VERSION);
     const status = await drivers.getDataSharingAuthorization(userId);
     const time = await db.query<{ now: Date }>('SELECT clock_timestamp() AS now');
@@ -65,6 +66,7 @@ describe('Collective offers (integration)', () => {
         observedAt,
         platform: 'UBER',
         cityIbgeCode: '4205407',
+        citySource: 'declared',
         fareCents: 1850,
         pickupDistanceM: 1500,
         tripDistanceM: 7200,
@@ -92,7 +94,7 @@ describe('Collective offers (integration)', () => {
     await send(f.token, f.offer).expect(403);
   });
 
-  it.each(['1', '2'])('rejects offers under legacy grant %s', async (version) => {
+  it.each(['1', '2', '3'])('rejects offers under legacy grant %s', async (version) => {
     const f = await fixture(true);
     await db.query('UPDATE public.drivers SET disclosure_version = $1 WHERE user_id = $2', [version, f.userId]);
     await send(f.token, f.offer).expect(403);
@@ -106,11 +108,21 @@ describe('Collective offers (integration)', () => {
     ]);
     expect(responses.map((r) => r.body.status).sort()).toEqual(['duplicate', 'recorded']);
     const saved = await db.query(
-      'SELECT driver_id, fare_cents, trip_distance_source FROM public.collective_offers WHERE event_id = $1',
+      'SELECT driver_id, fare_cents, trip_distance_source, city_source FROM public.collective_offers WHERE event_id = $1',
       [f.offer.eventId],
     );
-    expect(saved.rows).toEqual([{ driver_id: f.driverId, fare_cents: 1850, trip_distance_source: 'estimated' }]);
+    expect(saved.rows).toEqual([{ driver_id: f.driverId, fare_cents: 1850, trip_distance_source: 'estimated', city_source: 'declared' }]);
     await send(f.token, { ...f.offer, fareCents: 2000 }).expect(409);
+  });
+
+  it('keeps declared and detected cities distinct and rejects a stale fallback', async () => {
+    const f = await fixture(true);
+    await send(f.token, { ...f.offer, cityIbgeCode: '3550308' }).expect(400);
+    await send(f.token, { ...f.offer, cityIbgeCode: '3550308', citySource: 'detected' }).expect(200);
+    await drivers.setWorkCity(f.userId, f.sessionId, '3550308');
+    await send(f.token, { ...f.offer, eventId: randomUUID() }).expect(400);
+    const saved = await db.query('SELECT city_ibge_code, city_source FROM public.collective_offers WHERE event_id = $1', [f.offer.eventId]);
+    expect(saved.rows).toEqual([{ city_ibge_code: '3550308', city_source: 'detected' }]);
   });
 
   it('rejects raw or identifying fields and old offers', async () => {
