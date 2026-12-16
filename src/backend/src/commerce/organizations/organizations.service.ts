@@ -193,7 +193,7 @@ export class OrganizationsService {
     });
   }
 
-  private async authorize(
+  async authorize(
     client: PoolClient,
     userId: string,
     organizationId: string,

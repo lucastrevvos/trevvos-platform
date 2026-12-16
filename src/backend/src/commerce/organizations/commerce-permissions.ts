@@ -3,12 +3,14 @@ export type CommerceRole = 'owner' | 'admin' | 'member';
 export type CommercePermission =
   | 'organization:read'
   | 'members:read'
-  | 'members:manage';
+  | 'members:manage'
+  | 'catalog:read'
+  | 'catalog:write';
 
 const permissions: Record<CommerceRole, readonly CommercePermission[]> = {
-  owner: ['organization:read', 'members:read', 'members:manage'],
-  admin: ['organization:read', 'members:read'],
-  member: ['organization:read'],
+  owner: ['organization:read', 'members:read', 'members:manage', 'catalog:read', 'catalog:write'],
+  admin: ['organization:read', 'members:read', 'catalog:read', 'catalog:write'],
+  member: ['organization:read', 'catalog:read'],
 };
 
 export function hasCommercePermission(
