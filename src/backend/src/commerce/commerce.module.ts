@@ -7,9 +7,12 @@ import { OrganizationsService } from './organizations/organizations.service.js';
 import { CatalogController } from './catalog/catalog.controller.js';
 import { CatalogService } from './catalog/catalog.service.js';
 
+import { InventoryController } from './inventory/inventory.controller.js';
+import { InventoryService } from './inventory/inventory.service.js';
+
 @Module({
   imports: [DatabaseModule, IdentityModule],
-  controllers: [OrganizationsController, CatalogController],
-  providers: [OrganizationsService, CatalogService],
+  controllers: [OrganizationsController, CatalogController, InventoryController],
+  providers: [OrganizationsService, CatalogService, InventoryService],
 })
 export class CommerceModule {}
