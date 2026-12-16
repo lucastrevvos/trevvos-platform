@@ -113,12 +113,15 @@ export class DriversService {
          END,
          disclosure_version = $2,
          data_sharing_revoked_at = NULL
-       WHERE user_id = $1`,
+       WHERE user_id = $1 AND work_city_ibge_code IS NOT NULL`,
       [userId, disclosureVersion],
     );
 
     if (result.rowCount !== 1) {
-      throw new NotFoundException('Driver not registered');
+      if (!(await this.findByUserId(userId))) {
+        throw new NotFoundException('Driver not registered');
+      }
+      throw new BadRequestException('Work city is required');
     }
   }
 
@@ -160,6 +163,7 @@ export class DriversService {
            AND data_sharing_authorized_at IS NOT NULL
            AND data_sharing_revoked_at IS NULL
            AND disclosure_version = $2
+           AND work_city_ibge_code IS NOT NULL
        ) AS allowed`,
       [userId, DATA_SHARING_DISCLOSURE_VERSION],
     );
