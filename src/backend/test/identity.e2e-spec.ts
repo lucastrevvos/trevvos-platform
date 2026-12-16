@@ -106,6 +106,21 @@ describe('IdentityRepository', () => {
     expect(second.id).toBe(first.id);
   });
 
+  it('derives a stable local owner key from the verified Google subject, not email', async () => {
+    const first = createIdentity();
+    const second = { ...createIdentity(), email: first.email };
+    const a = await repository.provision(first);
+    const b = await repository.provision(second);
+    const keyA = (await repository.findById(a.id))?.localOwnerKey;
+    const keyB = (await repository.findById(b.id))?.localOwnerKey;
+    expect(keyA).toMatch(/^[a-f0-9]{64}$/);
+    expect(keyB).toMatch(/^[a-f0-9]{64}$/);
+    expect(keyA).not.toBe(keyB);
+    expect((await repository.findById(a.id))?.localOwnerKey).toBe(keyA);
+    await database.query('UPDATE identity.users SET email = $1 WHERE id = $2', ['changed@example.com', a.id]);
+    expect((await repository.findById(a.id))?.localOwnerKey).toBe(keyA);
+  });
+
   it('should provision only one user concurrently', async () => {
     const identity = createIdentity();
 
