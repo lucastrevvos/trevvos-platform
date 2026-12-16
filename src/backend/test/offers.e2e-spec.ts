@@ -116,6 +116,7 @@ describe('Collective offers (integration)', () => {
   it('rejects raw or identifying fields and old offers', async () => {
     const f = await fixture(true);
     await send(f.token, { ...f.offer, rawText: 'fixture' }).expect(400);
+    await send(f.token, { ...f.offer, cityIbgeCode: '9999999' }).expect(400);
     await send(f.token, { ...f.offer, driverId: randomUUID() }).expect(400);
     await send(f.token, { ...f.offer, observedAt: '2020-01-01T00:00:00.000Z' }).expect(403);
   });
