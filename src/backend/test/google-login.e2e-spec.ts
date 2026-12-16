@@ -18,6 +18,7 @@ import { AppModule } from '../src/app.module.js';
 import { DatabaseService } from '../src/database/database.service.js';
 
 import { IdentityService } from '../src/identity/identity.service.js';
+import { deriveLocalOwnerKey } from '../src/identity/local-owner-key.js';
 
 import { GoogleAuthService } from '../src/identity/auth/google-auth.service.js';
 
@@ -289,6 +290,7 @@ describe('Google Login (integration)', () => {
       email: identity.email,
       displayName: identity.displayName,
       createdAt: expect.any(String),
+      localOwnerKey: deriveLocalOwnerKey(identity.issuer, identity.subject),
     });
 
     const refreshResponse = await request(app.getHttpServer())
