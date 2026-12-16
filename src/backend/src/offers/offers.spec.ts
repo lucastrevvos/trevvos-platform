@@ -51,6 +51,19 @@ describe('Collective offer contract', () => {
     expect(await errors({ ...valid, ...patch })).not.toHaveLength(0);
   });
 
+  it('rejects syntactically valid but nonexistent municipality codes', () => {
+    for (const cityIbgeCode of ['0000000', '9999999', '4205408']) {
+      expect(() => validateOffer({ ...valid, cityIbgeCode })).toThrow(BadRequestException);
+    }
+  });
+
+  it.each(['4205407', '3550308', '1302603', '2927408', '5300108', '5101837'])(
+    'accepts catalog municipality %s',
+    (cityIbgeCode) => {
+      expect(() => validateOffer({ ...valid, cityIbgeCode })).not.toThrow();
+    },
+  );
+
   it('rejects inconsistent metric provenance', () => {
     expect(() => validateOffer({ ...valid, tripDistanceSource: null }))
       .toThrow(BadRequestException);
