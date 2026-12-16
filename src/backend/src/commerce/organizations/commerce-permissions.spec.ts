@@ -10,12 +10,14 @@ describe('Commerce permissions', () => {
     'organization:read',
     'members:read',
     'members:manage',
+    'catalog:read',
+    'catalog:write',
   ];
 
   it.each<[CommerceRole, boolean[]]>([
-    ['owner', [true, true, true]],
-    ['admin', [true, true, false]],
-    ['member', [true, false, false]],
+    ['owner', [true, true, true, true, true]],
+    ['admin', [true, true, false, true, true]],
+    ['member', [true, false, false, true, false]],
   ])('enforces permissions for %s', (role, expected) => {
     expect(permissions.map((permission) => hasCommercePermission(role, permission)))
       .toEqual(expected);
