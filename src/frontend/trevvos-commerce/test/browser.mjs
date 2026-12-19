@@ -11,10 +11,10 @@ if (process.env.CI !== 'true' || process.env.DATABASE_URL !==
 }
 process.env.JWT_ACCESS_SECRET = randomBytes(32).toString('hex');
 process.env.GOOGLE_CLIENT_ID = process.env.VITE_GOOGLE_CLIENT_ID = 'browser-fixture';
-const backend = '../../backend/';
+const backend = new URL('../../../backend/', import.meta.url).href;
 const requireBackend = createRequire(new URL(backend + 'package.json', import.meta.url));
 const { Test } = requireBackend('@nestjs/testing');
-const dist = backend + (existsSync(backend + 'dist/app.module.js') ? 'dist/' : 'dist/src/');
+const dist = backend + (existsSync(new URL('dist/app.module.js', backend)) ? 'dist/' : 'dist/src/');
 const { AppModule } = await import(dist + 'app.module.js');
 const { GoogleAuthService } = await import(dist + 'identity/auth/google-auth.service.js');
 const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
