@@ -11,6 +11,7 @@ const valid: OfferDto = {
   observedAt: '2026-12-16T00:01:00.000Z',
   platform: 'UBER',
   cityIbgeCode: '4205407',
+  citySource: 'declared',
   fareCents: 1850,
   pickupDistanceM: 1500,
   tripDistanceM: 7200,
@@ -39,6 +40,8 @@ describe('Collective offer contract', () => {
     { fareCents: 0 },
     { fareCents: '1850' },
     { cityIbgeCode: 'Florianópolis' },
+    { citySource: undefined },
+    { citySource: 'guessed' },
     { platform: 'UNKNOWN' },
     { tripDistanceM: -1 },
     { tripDistanceSource: 'guessed' },
@@ -74,5 +77,6 @@ describe('Collective offer contract', () => {
   it('hashes equivalent payloads deterministically and detects changes', () => {
     expect(offerHash({ ...valid })).toBe(offerHash(valid));
     expect(offerHash({ ...valid, fareCents: 1900 })).not.toBe(offerHash(valid));
+    expect(offerHash({ ...valid, citySource: 'detected' })).not.toBe(offerHash(valid));
   });
 });

@@ -26,6 +26,7 @@ import {
 import { DATA_SHARING_DISCLOSURE_VERSION } from './data-sharing.config.js';
 
 import { DataSharingDto } from './dto/data-sharing.dto.js';
+import { WorkCityDto } from './dto/work-city.dto.js';
 
 @Controller('drivers')
 @UseGuards(AuthenticationGuard)
@@ -71,6 +72,20 @@ export class DriversController {
       dataSharing,
       currentDisclosureVersion: DATA_SHARING_DISCLOSURE_VERSION,
     };
+  }
+
+  @Put('me/work-city')
+  @Header('Cache-Control', 'no-store')
+  async updateWorkCity(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: WorkCityDto,
+  ) {
+    if (!request.auth) throw new UnauthorizedException();
+    return this.driversService.setWorkCity(
+      request.auth.userId,
+      request.auth.sessionId,
+      dto.workCityIbgeCode,
+    );
   }
 
   @Put('me/data-sharing')

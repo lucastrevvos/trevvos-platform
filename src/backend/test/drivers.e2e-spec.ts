@@ -41,7 +41,12 @@ describe('DriversService (integration)', () => {
   }
 
   async function createAccessToken(userId: string): Promise<string> {
-    return accessTokenService.issue(userId, randomUUID());
+    const sessionId = randomUUID();
+    await database.query(
+      "INSERT INTO identity.sessions(id, user_id, expires_at) VALUES ($1, $2, clock_timestamp() + interval '1 day')",
+      [sessionId, userId],
+    );
+    return accessTokenService.issue(userId, sessionId);
   }
 
   beforeAll(async () => {
@@ -70,6 +75,10 @@ describe('DriversService (integration)', () => {
             [userIds],
           );
 
+          await client.query(
+            'DELETE FROM identity.sessions WHERE user_id = ANY($1::uuid[])',
+            [userIds],
+          );
           await client.query(
             `DELETE FROM identity.users
              WHERE id = ANY($1::uuid[])`,
@@ -139,6 +148,7 @@ describe('DriversService (integration)', () => {
     const userId = await createUser();
 
     await service.register(userId);
+    await database.query("UPDATE public.drivers SET work_city_ibge_code = '4205407', work_city_updated_at = clock_timestamp() WHERE user_id = $1", [userId]);
 
     expect(await service.getDataSharingAuthorization(userId)).toEqual({
       authorizedAt: null,
@@ -153,6 +163,7 @@ describe('DriversService (integration)', () => {
     const userId = await createUser();
 
     await service.register(userId);
+    await database.query("UPDATE public.drivers SET work_city_ibge_code = '4205407', work_city_updated_at = clock_timestamp() WHERE user_id = $1", [userId]);
 
     await service.authorizeDataSharing(userId, DATA_SHARING_DISCLOSURE_VERSION);
 
@@ -177,6 +188,7 @@ describe('DriversService (integration)', () => {
     const userId = await createUser();
 
     await service.register(userId);
+    await database.query("UPDATE public.drivers SET work_city_ibge_code = '4205407', work_city_updated_at = clock_timestamp() WHERE user_id = $1", [userId]);
 
     await service.authorizeDataSharing(userId, DATA_SHARING_DISCLOSURE_VERSION);
 
@@ -205,6 +217,7 @@ describe('DriversService (integration)', () => {
     const userId = await createUser();
 
     await service.register(userId);
+    await database.query("UPDATE public.drivers SET work_city_ibge_code = '4205407', work_city_updated_at = clock_timestamp() WHERE user_id = $1", [userId]);
 
     await expect(
       service.authorizeDataSharing(userId, 'unsupported-version'),
@@ -213,16 +226,18 @@ describe('DriversService (integration)', () => {
     expect(await service.canShareData(userId)).toBe(false);
   });
 
-  it.each(['1', '2'])('should reject legacy disclosure %s', async (version) => {
+  it.each(['1', '2', '3'])('should reject legacy disclosure %s', async (version) => {
     const userId = await createUser();
     await service.register(userId);
+    await database.query("UPDATE public.drivers SET work_city_ibge_code = '4205407', work_city_updated_at = clock_timestamp() WHERE user_id = $1", [userId]);
     await expect(service.authorizeDataSharing(userId, version)).rejects.toBeInstanceOf(BadRequestException);
     expect(await service.canShareData(userId)).toBe(false);
   });
 
-  it.each(['1', '2'])('should require explicit reauthorization of legacy grant %s', async (version) => {
+  it.each(['1', '2', '3'])('should require explicit reauthorization of legacy grant %s', async (version) => {
     const userId = await createUser();
     await service.register(userId);
+    await database.query("UPDATE public.drivers SET work_city_ibge_code = '4205407', work_city_updated_at = clock_timestamp() WHERE user_id = $1", [userId]);
     await database.query(
       `UPDATE public.drivers
        SET disclosure_version = $1,
@@ -243,6 +258,7 @@ describe('DriversService (integration)', () => {
     const userId = await createUser();
 
     await service.register(userId);
+    await database.query("UPDATE public.drivers SET work_city_ibge_code = '4205407', work_city_updated_at = clock_timestamp() WHERE user_id = $1", [userId]);
 
     await service.authorizeDataSharing(userId, DATA_SHARING_DISCLOSURE_VERSION);
 
@@ -287,6 +303,23 @@ describe('DriversService (integration)', () => {
       revokedAt: null,
     });
 
+    expect(initial.body.workCityIbgeCode).toBeNull();
+    await request(app.getHttpServer())
+      .put('/drivers/me/data-sharing')
+      .set('Authorization', authorization)
+      .send({ authorized: true, disclosureVersion: DATA_SHARING_DISCLOSURE_VERSION })
+      .expect(400);
+    await request(app.getHttpServer())
+      .put('/drivers/me/work-city')
+      .set('Authorization', authorization)
+      .send({ workCityIbgeCode: '9999999' })
+      .expect(400);
+    const city = await request(app.getHttpServer())
+      .put('/drivers/me/work-city')
+      .set('Authorization', authorization)
+      .send({ workCityIbgeCode: '4205407' })
+      .expect(200);
+    expect(city.body.workCityIbgeCode).toBe('4205407');
     expect(initial.body.currentDisclosureVersion).toBe(
       DATA_SHARING_DISCLOSURE_VERSION,
     );
@@ -328,6 +361,7 @@ describe('DriversService (integration)', () => {
     const userId = await createUser();
 
     await service.register(userId);
+    await database.query("UPDATE public.drivers SET work_city_ibge_code = '4205407', work_city_updated_at = clock_timestamp() WHERE user_id = $1", [userId]);
 
     const token = await createAccessToken(userId);
 
@@ -356,6 +390,7 @@ describe('DriversService (integration)', () => {
     const userB = await createUser();
 
     await service.register(userA);
+    await database.query("UPDATE public.drivers SET work_city_ibge_code = '4205407', work_city_updated_at = clock_timestamp() WHERE user_id = $1", [userA]);
     await service.register(userB);
 
     const token = await createAccessToken(userA);

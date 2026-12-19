@@ -2,12 +2,14 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 
 import { DatabaseService } from '../database/database.service.js';
 
 import { DATA_SHARING_DISCLOSURE_VERSION } from './data-sharing.config.js';
 
+import { isKnownMunicipality } from '../offers/ibge-municipalities.js';
 import type { Driver, DataSharingAuthorization } from './driver.types.js';
 
 @Injectable()
@@ -22,7 +24,9 @@ export class DriversService {
        RETURNING
          id,
          user_id AS "userId",
-         created_at AS "createdAt"`,
+         created_at AS "createdAt",
+         work_city_ibge_code AS "workCityIbgeCode",
+         work_city_updated_at AS "workCityUpdatedAt"`,
       [userId],
     );
 
@@ -46,13 +50,47 @@ export class DriversService {
       `SELECT
          id,
          user_id AS "userId",
-         created_at AS "createdAt"
+         created_at AS "createdAt",
+         work_city_ibge_code AS "workCityIbgeCode",
+         work_city_updated_at AS "workCityUpdatedAt"
        FROM public.drivers
        WHERE user_id = $1`,
       [userId],
     );
 
     return result.rows[0];
+  }
+
+  async setWorkCity(userId: string, sessionId: string, code: string): Promise<Driver> {
+    if (!isKnownMunicipality(code)) {
+      throw new BadRequestException('Unknown IBGE municipality code');
+    }
+
+    return this.database.transaction(async (client) => {
+      const session = await client.query(
+        `SELECT id FROM identity.sessions
+         WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+           AND expires_at > clock_timestamp()
+         FOR UPDATE`,
+        [sessionId, userId],
+      );
+      if (session.rowCount !== 1) throw new UnauthorizedException();
+
+      const result = await client.query<Driver>(
+        `UPDATE public.drivers
+         SET work_city_updated_at = CASE WHEN work_city_ibge_code = $2
+               THEN work_city_updated_at ELSE clock_timestamp() END,
+             work_city_ibge_code = $2
+         WHERE user_id = $1
+         RETURNING id, user_id AS "userId", created_at AS "createdAt",
+                   work_city_ibge_code AS "workCityIbgeCode",
+                   work_city_updated_at AS "workCityUpdatedAt"`,
+        [userId, code],
+      );
+      const driver = result.rows[0];
+      if (!driver) throw new NotFoundException('Driver not registered');
+      return driver;
+    });
   }
 
   async authorizeDataSharing(
@@ -75,12 +113,15 @@ export class DriversService {
          END,
          disclosure_version = $2,
          data_sharing_revoked_at = NULL
-       WHERE user_id = $1`,
+       WHERE user_id = $1 AND work_city_ibge_code IS NOT NULL`,
       [userId, disclosureVersion],
     );
 
     if (result.rowCount !== 1) {
-      throw new NotFoundException('Driver not registered');
+      if (!(await this.findByUserId(userId))) {
+        throw new NotFoundException('Driver not registered');
+      }
+      throw new BadRequestException('Work city is required');
     }
   }
 
@@ -122,6 +163,7 @@ export class DriversService {
            AND data_sharing_authorized_at IS NOT NULL
            AND data_sharing_revoked_at IS NULL
            AND disclosure_version = $2
+           AND work_city_ibge_code IS NOT NULL
        ) AS allowed`,
       [userId, DATA_SHARING_DISCLOSURE_VERSION],
     );
