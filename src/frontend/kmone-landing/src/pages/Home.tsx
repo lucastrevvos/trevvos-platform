@@ -98,7 +98,7 @@ const steps = [
 ];
 
 const adoptionBenefits = [
-  "Sem cadastro",
+  "Compartilhamento opcional de ofertas",
   "Sem cartão",
   "Sem assinatura",
   "Grátis para começar agora",
@@ -146,7 +146,7 @@ export function Home() {
           </div>
 
           <p className="mt-4 text-sm font-semibold text-white/80">
-            Grátis hoje · Sem cadastro · Sem cartão · Sem assinatura
+            Grátis hoje · Sem cartão · Sem assinatura
           </p>
 
           <div className="mt-10 grid gap-3 sm:grid-cols-3">
@@ -355,8 +355,7 @@ export function Home() {
               </h2>
               <p className="mt-5 max-w-3xl text-lg leading-8 text-[var(--text-muted)]">
                 Nossa prioridade agora é colocar o KM One na mão de quem vive de dirigir.
-                Baixe, use no seu dia a dia e conheça as ferramentas sem criar conta,
-                informar cartão ou contratar uma assinatura.
+                Baixe, use no seu dia a dia e conheça as ferramentas sem informar cartão ou contratar uma assinatura.
               </p>
 
               <a
@@ -431,11 +430,10 @@ export function Home() {
         <div className="rounded-[2rem] border border-[var(--border-soft)] bg-[radial-gradient(circle_at_top,rgba(32,242,122,0.14),transparent_36%),#081923] p-8 text-center shadow-[0_30px_100px_rgba(0,0,0,0.48)] sm:p-12">
           <h2 className="text-3xl font-black text-white sm:text-5xl">Baixe. Use. Conheça.</h2>
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-[var(--text-muted)]">
-            O KM One está disponível gratuitamente para Android. Sem cadastro, sem cartão
-            e sem assinatura para começar. Instale, configure seus parâmetros e use no seu dia a dia.
+            O KM One está disponível gratuitamente para Android. A partir da versão 1.0.18, entre com sua conta Google pelo Trevvos Identity e informe seu município de atuação. Você escolhe se quer compartilhar novas ofertas com a Trevvos.
           </p>
           <p className="mt-4 text-sm font-bold text-white/80">
-            Sem cadastro. Sem cartão. Sem compromisso.
+            Sem cartão. Sem compromisso.
           </p>
           <a href={play} target="_blank" rel="noopener noreferrer"
             className="mt-8 inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[var(--green-main)] px-8 py-4 text-base font-black text-[#02100A] transition hover:bg-white">

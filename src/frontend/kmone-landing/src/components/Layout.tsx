@@ -5,16 +5,12 @@ import logo from "../assets/kmone.png";
 import { Contato } from "./modals/Contato";
 import { InformacoesLegais } from "./modals/InformacoesLegais";
 import { Modal } from "./modals/Modal";
-import { TermosUso } from "./modals/TermoDeUso";
 
 export function Layout() {
   const [modalContent, setModalContent] = useState<ReactNode>(null);
 
   function openModal(type: ReactNode) {
     switch (type) {
-      case "termos":
-        setModalContent(<TermosUso />);
-        break;
       case "informacoeslegais":
         setModalContent(<InformacoesLegais />);
         break;
@@ -80,13 +76,12 @@ export function Layout() {
             >
               Política de Privacidade
             </a>
-            <button
-              type="button"
-              onClick={() => openModal("termos")}
+            <a
+              href="/termos"
               className="cursor-pointer transition hover:text-[var(--green-main)]"
             >
               Termos de Uso
-            </button>
+            </a>
             <button
               type="button"
               onClick={() => openModal("informacoeslegais")}
