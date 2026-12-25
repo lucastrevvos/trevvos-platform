@@ -1,7 +1,7 @@
 export function TermosUso() {
   return (
     <div className="space-y-4 text-left text-sm">
-      <h2 className="text-2xl font-bold mb-4">Termos de Uso</h2>
+      <h1 className="text-2xl font-bold mb-4">Termos de Uso</h1>
 
       <p>
         Estes Termos de Uso regulam o uso do aplicativo KM One e de seus
@@ -15,16 +15,23 @@ export function TermosUso() {
         e concorda em se vincular a estes Termos de Uso.
       </p>
 
+      <p>
+        A partir da versão 1.0.18, o acesso exige uma conta Google e a indicação
+        do município de atuação. Compartilhar ofertas é opcional e depende de
+        autorização específica. Consulte a{" "}
+        <a href="/privacidade/" className="underline">Política de Privacidade</a>.
+      </p>
+
       <h3 className="text-lg font-semibold mt-4">2. Uso Permitido</h3>
       <p>
         Você deve utilizar o aplicativo de acordo com a legislação aplicável e
         não poderá:
-        <ul className="list-disc list-inside ml-4">
+      </p>
+      <ul className="list-disc list-inside ml-4">
           <li>Usar o serviço para atividades ilegais;</li>
           <li>Violar direitos de propriedade intelectual;</li>
           <li>Interferir no funcionamento do app ou de seus sistemas.</li>
-        </ul>
-      </p>
+      </ul>
 
       <h3 className="text-lg font-semibold mt-4">
         3. Responsabilidades do Usuário
@@ -56,7 +63,7 @@ export function TermosUso() {
       </p>
 
       <p className="mt-6 text-xs text-[var(--text-muted)]">
-        Última atualização: {new Date().toLocaleDateString("pt-BR")}
+        Última atualização: 25 de dezembro de 2026
       </p>
     </div>
   );
