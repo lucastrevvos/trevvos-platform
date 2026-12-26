@@ -55,3 +55,127 @@ button,
 a {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* KM One */
+.km-wrap { width:min(1140px,90%); margin-inline:auto }
+.km-header { background:#040e12; border-bottom:1px solid #ffffff15 }
+.km-header .km-wrap,.km-brand,.km-header nav,.km-actions,.km-kicker,.km-download,.km-link,.km-key,.km-controls label span,.km-faq summary {
+  display:flex; align-items:center; gap:12px;
+}
+.km-header .km-wrap,.km-key,.km-controls label span,.km-faq summary { justify-content:space-between }
+.km-header .km-wrap { min-height:78px }
+.km-brand { font-size:21px; letter-spacing:-.05em; font-weight:900; gap:5px }
+.km-header nav { gap:32px; color:#ced9dd; font-size:14px; font-weight:550 }
+.km-install,.km-download { border-radius:12px; font-weight:750; transition:background .2s }
+.km-install { padding:10px 19px; color:var(--green-main); border:1px solid #20f27a77; font-size:14px }
+.km-header nav a:hover,.km-link:hover { color:var(--green-main) }
+.km-install:hover { background:#20f27a12 }
+.km-home { background:#040e12; color:#b9c8ce; line-height:1.6; font-size:17px }
+.km-hero { position:relative; display:grid; grid-template-columns:54% 46%; align-items:center; min-height:clamp(610px,50vw,715px) }
+.km-copy { position:relative; z-index:1; padding-block:70px }
+.km-photo { position:absolute; inset:0 -6% 0 44%; mask-image:linear-gradient(to right,transparent,#000 24%,#000 90%,transparent) }
+.km-photo img { width:100%; height:100%; object-fit:cover; object-position:center 36%; mask-image:linear-gradient(transparent,#000 13%,#000 80%,transparent) }
+.km-kicker { color:var(--green-main); text-transform:uppercase; letter-spacing:.115em; font-weight:750; font-size:12px; margin-bottom:24px }
+.km-kicker svg { width:21px; height:21px }
+.km-home :is(h1,h2,h3) { color:#f8fcfa; text-wrap:balance; font-weight:780; line-height:1.08; letter-spacing:-.045em }
+.km-home h1 { font-size:clamp(64px,6.9vw,96px); line-height:1.01; letter-spacing:-.06em }
+.km-home em { color:var(--green-main); font-style:normal }
+.km-home h2 { font-size:clamp(36px,4vw,57px) }
+.km-home h3 { font-size:22px; letter-spacing:-.025em; margin-bottom:10px; line-height:1.25 }
+.km-lead { max-width:650px; margin-top:20px; font-size:19px }
+.km-copy .km-lead { max-width:510px; margin-top:24px }
+.km-actions { flex-wrap:wrap; gap:25px; margin:32px 0 18px }
+.km-download,.km-link { display:inline-flex; justify-content:center }
+.km-download { background:var(--green-main); color:#021a12; padding:17px 22px; font-size:16px; line-height:1.35 }
+.km-download:hover { background:#89ffb9 }
+.km-link { font-weight:650; font-size:15px; gap:7px; color:white }
+.km-note { font-size:14px; line-height:1.55; max-width:430px; color:#a4b6bd }
+.km-section { padding-block:clamp(64px,7.5vw,105px) }
+.km-band { background:#09191f; border-block:1px solid #ffffff0e }
+.km-sim,.km-access,.km-flow,.km-faq { display:grid; grid-template-columns:1fr 1fr; gap:8%; align-items:center }
+.km-sim { margin-top:40px; border:1px solid #ffffff26; overflow:hidden; border-radius:24px; gap:0 }
+.km-controls,.km-result { padding:clamp(25px,4vw,54px) }
+.km-controls { display:grid; gap:22px; background:#10252e; height:100% }
+.km-controls label { display:block; font-weight:550 }
+.km-controls label span { gap:4px; flex-wrap:wrap }
+.km-controls b { color:white; font-variant-numeric:tabular-nums }
+.km-controls input { accent-color:var(--green-main); width:100%; height:30px; cursor:pointer; margin-top:6px; display:block }
+.km-result { background:radial-gradient(ellipse at bottom right,#0e3c2c,transparent 85%),#041216; align-content:center; height:100% }
+.km-result output { display:block; color:var(--green-main); font-size:22px; line-height:1.3; margin:5px 0 }
+.km-result strong { font-size:clamp(36px,4.6vw,65px); letter-spacing:-.055em }
+.km-result small { display:block; margin-top:22px; font-size:13px }
+.km-track { position:relative; height:6px; border-radius:6px; background:var(--green-main) }
+.km-track span { display:block; height:100%; background:#f6c867; border-radius:6px }
+.km-track svg { position:absolute; right:-7px; bottom:4px; color:var(--green-main) }
+.km-key { margin:8px 0 28px; color:var(--green-main); font-size:13px; font-weight:650 }
+.km-key span:first-child { color:#f6c867 }
+.km-flow { grid-template-columns:44% 1fr; margin-bottom:90px }
+.km-flow img { mask-image:radial-gradient(ellipse closest-side,#000 78%,transparent 118%); width:100% }
+.km-steps { counter-reset:step; margin-top:36px }
+.km-steps li { position:relative; padding-left:61px; counter-increment:step }
+.km-steps li+li { margin-top:30px }
+.km-steps li::before { content:counter(step,decimal-leading-zero); position:absolute; left:0; top:0; color:var(--green-main); font-size:15px; font-weight:700; border:1px solid #29fb8538; padding:8px; text-align:center; width:42px; border-radius:50% }
+.km-features { display:grid; grid-template-columns:repeat(3,1fr); margin-top:42px; gap:42px }
+.km-features>div { border-top:1px solid #ffffff26; padding-top:26px }
+.km-features svg { color:var(--green-main); margin-bottom:18px; height:28px; width:28px }
+.km-access .km-link { margin-top:20px; color:var(--green-main) }
+.km-access .km-steps { margin-top:0 }
+.km-faq { align-items:start; grid-template-columns:34% 1fr }
+.km-faq details { border-bottom:1px solid #ffffff26 }
+.km-faq summary { cursor:pointer; color:white; padding:21px 0; list-style:none; font-weight:650; font-size:18px }
+.km-faq summary::-webkit-details-marker { display:none }
+.km-faq summary svg { flex-shrink:0; color:var(--green-main) }
+.km-faq details[open] svg { transform:rotate(45deg) }
+.km-faq details p { padding:0 24px 23px 0 }
+.km-faq a { display:block; padding-top:10px; text-decoration:underline; color:var(--green-main) }
+.km-end { padding:75px 0; text-align:center; background:radial-gradient(ellipse at bottom,#07402e,#09191f 80%) }
+.km-end h2 { margin-bottom:15px }
+.km-end .km-download { margin:26px 0 14px }
+.km-end .km-note { margin:auto; color:#c5dcd5 }
+:focus-visible { outline:3px solid #f6c867; outline-offset:4px }
+@media(max-width:980px){
+  .km-header nav { gap:16px }
+  .km-hero { grid-template-columns:57% 43%; min-height:auto }
+  .km-copy .km-lead { font-size:17px; max-width:90% }
+  .km-actions { gap:16px }
+  .km-features { grid-template-columns:repeat(2,1fr) }
+  .km-home h1 { font-size:6.9vw }
+  .km-flow,.km-access,.km-faq { gap:5% }
+  .km-flow { grid-template-columns:40% 1fr }
+}
+@media(max-width:760px){
+  .km-header .km-wrap { min-height:64px }
+  .km-brand { font-size:17px; gap:2px }
+  .km-brand img { width:43px }
+  .km-install { padding:8px 13px; font-size:13px }
+  .km-header .km-wrap { flex-wrap:wrap; gap:0; padding-top:10px }
+  .km-header nav { order:3; width:100%; justify-content:space-between; gap:2px; font-size:clamp(11px,3.2vw,14px) }
+  .km-header nav a { padding:13px 0 }
+  .km-home { font-size:16px }
+  .km-hero,.km-sim,.km-flow,.km-access,.km-faq { display:flex; flex-direction:column; align-items:stretch; gap:32px }
+  .km-hero { gap:0 }
+  .km-copy { padding:44px 0 0 }
+  .km-home h1 { font-size:clamp(46px,12.8vw,74px) }
+  .km-kicker { font-size:11px; gap:7px; letter-spacing:.075em; margin-bottom:16px }
+  .km-copy .km-lead,.km-lead { max-width:100%; font-size:17px; margin-top:18px }
+  .km-actions { margin:24px 0 15px; gap:14px }
+  .km-download { padding:16px; font-size:15px }
+  .km-note { font-size:13px }
+  .km-photo { position:relative; inset:auto; margin:0 -5%; height:clamp(335px,96vw,480px); mask-image:none }
+  .km-photo img { object-position:center 30% }
+  .km-sim { gap:0; margin-top:25px }
+  .km-result { padding-top:45px }
+  .km-flow { margin-bottom:60px }
+  .km-flow img { order:2; max-width:370px; align-self:center }
+  .km-features { gap:28px }
+  .km-faq summary { font-size:17px }
+}
+@media(max-width:540px){
+  .km-features { grid-template-columns:1fr }
+  .km-actions { flex-direction:column }
+  .km-download { width:100% }
+  .km-home h2 { font-size:33px }
+  .km-steps li { padding-left:50px }
+  .km-steps li::before { width:36px; font-size:13px; padding:7px }
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
