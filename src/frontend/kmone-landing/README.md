@@ -4,45 +4,15 @@ Landing page pública do KM One, produto da Trevvos voltado a motoristas de apli
 
 O KM One reúne ferramentas para analisar ofertas, registrar corridas e deslocamentos, acompanhar resultados, abastecimentos, metas e outras informações da rotina de quem vive de dirigir.
 
-## Posicionamento atual
+## Acesso e privacidade
 
-Nesta fase, o KM One está disponível gratuitamente para Android.
+Gratuito no Android, sem cartão ou assinatura. A partir da 1.0.18, exige login Google e seleção de estado e município de trabalho. O histórico local fica vinculado à primeira conta. A contribuição de novas ofertas é opcional, independente do login e das estatísticas de uso.
 
-- sem cadastro;
-- sem cartão;
-- sem assinatura;
-- download pela Google Play.
+A seção /privacidade/#excluir-conta atende também quem desinstalou o app. Na 1.0.20 há atalhos no login e em Privacidade.
 
-A estratégia atual é reduzir atrito de entrada, permitir que motoristas conheçam o produto no uso real e conquistar confiança antes de qualquer oferta comercial futura.
+## Página
 
-Recursos avançados de inteligência artificial poderão futuramente fazer parte de planos opcionais, sempre com comunicação clara antes de qualquer contratação.
-
-## Funcionalidades apresentadas na landing
-
-- análise de ofertas com captura manual ou automática;
-- Vistas para organizar ofertas capturadas;
-- Registros e resumos por período;
-- abastecimentos;
-- deslocamentos sem passageiro;
-- corridas particulares;
-- Lista de bloqueio;
-- Copiloto KM One por voz;
-- metas e indicadores da operação.
-
-O KM One auxilia a leitura dos dados e não aceita nem recusa corridas pelo motorista.
-
-## Visão de produto
-
-O produto começa resolvendo problemas práticos da rotina do motorista e deve evoluir ouvindo quem está na rua.
-
-A visão de longo prazo inclui:
-
-- recursos avançados de inteligência artificial;
-- comunidade e parcerias para motoristas;
-- indicadores mais avançados de operação;
-- evolução para uma plataforma brasileira de mobilidade mais transparente, equilibrada e construída junto com os motoristas.
-
-**O KM One começa com o motorista. O futuro, a gente constrói juntos.**
+O simulador local calcula o valor bruto por km usando a distância até o embarque mais a viagem. Os valores são exemplos e ficam no navegador. A página apresenta Radar, Vistas, Registros, corridas particulares, deslocamentos, voz, alertas, custos e metas.
 
 ## Stack da landing
 

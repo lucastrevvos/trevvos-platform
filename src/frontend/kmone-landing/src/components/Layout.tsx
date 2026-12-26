@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Outlet } from "react-router";
 
-import logo from "../assets/kmone.png";
+import logo from "../assets/kmone.webp";
+import { play } from "../play";
 import { Contato } from "./modals/Contato";
 import { InformacoesLegais } from "./modals/InformacoesLegais";
 import { Modal } from "./modals/Modal";
@@ -24,29 +25,16 @@ export function Layout() {
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[var(--bg-main)] text-[var(--text-main)]">
-      <header className="sticky top-0 z-40 w-full border-b border-white/8 bg-[#020B0F]/82 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-          <a href="/" className="flex items-center gap-3">
-            <img src={logo} alt="KM One logo" className="h-14 w-auto" />
-
-            <div className="flex flex-col leading-tight">
-              <span className="text-lg font-black tracking-wide text-white">
-                KM ONE
-              </span>
-              <span className="text-xs font-semibold text-[var(--text-muted)] sm:text-sm">
-                Trevvos · Com você a cada KM
-              </span>
-            </div>
-          </a>
-
-          <a
-            href="https://play.google.com/store/apps/details?id=com.lucastrevvos.kmone"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden rounded-full border border-[var(--border-soft)] bg-[var(--green-main)]/10 px-5 py-3 text-sm font-black text-[var(--green-main)] transition hover:bg-[var(--green-main)] hover:text-[#02100A] sm:inline-flex"
-          >
-            Baixar na Google Play
-          </a>
+      <header className="km-header">
+        <div className="km-wrap">
+          <a href="/" className="km-brand"><img src={logo} alt="" width="53" height="44" />KM ONE</a>
+          <nav aria-label="Seções da página inicial">
+            <a href="/#simulador">Simulador</a>
+            <a href="/#recursos">Recursos</a>
+            <a href="/#acesso">Como começar</a>
+            <a href="/#duvidas">Dúvidas</a>
+          </nav>
+          <a href={play} className="km-install">Baixar grátis</a>
         </div>
       </header>
 
@@ -69,13 +57,14 @@ export function Layout() {
               TREVVOS
             </a>
           </p>
-          <nav className="flex flex-col justify-center gap-4 text-sm md:flex-row">
+          <nav className="flex flex-col justify-center gap-4 text-sm md:flex-row flex-wrap">
             <a
               href="/privacidade/"
               className="transition hover:text-[var(--green-main)]"
             >
               Política de Privacidade
             </a>
+            <a href="/privacidade/#excluir-conta" className="hover:text-white">Excluir conta e dados</a>
             <a
               href="/termos"
               className="cursor-pointer transition hover:text-[var(--green-main)]"

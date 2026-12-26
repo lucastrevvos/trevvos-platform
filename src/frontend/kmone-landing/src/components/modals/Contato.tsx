@@ -10,21 +10,17 @@ export function Contato() {
 
       <h3 className="text-lg font-semibold mt-4">E-mail</h3>
       <p>
-        <span className="underline">contato@trevvos.com.br</span>
+        <a href="mailto:contato@trevvos.com.br" className="underline">contato@trevvos.com.br</a>
       </p>
 
       <h3 className="text-lg font-semibold mt-4">Telefone / WhatsApp</h3>
       <p>
-        <span className="underline">+55 (11) 94504-3408</span>
+        <a href="https://wa.me/5511945043408" className="underline">+55 (11) 94504-3408</a>
       </p>
 
       <p className="mt-6 text-xs text-[var(--text-muted)]">
         Horário de atendimento: segunda a sexta, das 9h às 18h (horário de
         Brasília).
-      </p>
-
-      <p className="text-xs text-[var(--text-muted)]">
-        Última atualização: {new Date().toLocaleDateString("pt-BR")}
       </p>
     </div>
   );
