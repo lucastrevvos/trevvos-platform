@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Boxes, Building2, ChevronRight, CircleHelp, LayoutDashboard, Package, Plus, Search, Warehouse, X } from 'lucide-react';
 import { createDemoApi } from './demo';
 import { money, parsePrice } from './format';
-import type { Movement, Organization, Product, ProductDetail, Variant } from './types';
+import type { CommerceApi, Movement, Organization, Product, ProductDetail, Variant } from './types';
 
 type Page = 'overview' | 'catalog' | 'inventory';
 type Modal = 'organization' | 'product' | 'variant' | 'price' | 'movement' | null;
@@ -12,10 +12,12 @@ const navigation = [
   { id: 'inventory' as const, name: 'Estoque', icon: Warehouse },
 ];
 
-export function App() {
-  const [api] = useState(createDemoApi);
+export function App({ remote, logout }: { remote?: CommerceApi; logout?: () => void }) {
+  const [api] = useState(() => remote ?? createDemoApi());
+  const movement = useRef({ key: '', eventId: '' });
+  const [loadFailed, setLoadFailed] = useState(false);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [org, setOrg] = useState('demo-store');
+  const [org, setOrg] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [details, setDetails] = useState<ProductDetail[]>([]);
   const [balances, setBalances] = useState<Record<string, number>>({});
@@ -35,19 +37,20 @@ export function App() {
   const variants = details.flatMap((item) => item.variants.map((v) => ({ ...v, productName: item.name })));
   const selectedVariant = variants.find((item) => item.id === variantId);
   const totalStock = Object.values(balances).reduce((sum, value) => sum + value, 0);
-  const canWrite = currentOrg?.role !== 'member';
+  const canWrite = currentOrg?.role === 'owner' || currentOrg?.role === 'admin';
 
   useEffect(() => {
     let active = true;
-    api.organizations().then((result) => { if (active) setOrganizations(result); }).catch((e) => { if (active) setError(String(e)); });
-    return () => { active = false; };
-  }, [api, revision]);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
+    setLoading(true); setLoadFailed(false);
     setProducts([]); setDetails([]); setBalances({});
     (async () => {
+      const available = await api.organizations();
+      if (!active) return;
+      setOrganizations(available);
+      if (!available.some(item => item.id === org)) {
+        if (available.length || org) changeOrg(available[0]?.id ?? '');
+        return;
+      }
       const result = await api.products(org);
       const next = await Promise.all(result.map((item) => api.product(org, item.id)));
       const stock = await Promise.all(next.flatMap((item) => item.variants.map((v) => api.balance(org, v.id))));
@@ -55,7 +58,7 @@ export function App() {
         setProducts(result); setDetails(next);
         setBalances(Object.fromEntries(stock.map((item) => [item.variantId, item.quantity])));
       }
-    })().catch((e) => { if (active) setError(e instanceof Error ? e.message : 'Falha ao carregar.'); })
+    })().catch((e) => { if (active) { setLoadFailed(true); setError(e instanceof Error ? e.message : 'Falha ao carregar.'); } })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [api, org, revision]);
@@ -67,9 +70,9 @@ export function App() {
     return () => { active = false; };
   }, [api, org, variantId, revision]);
 
-  function changeOrg(id: string) { setOrg(id); setProductId(''); setVariantId(''); setSearch(''); setError(''); setNotice(''); }
+  function changeOrg(id: string) { setLoading(true); setOrg(id); setProductId(''); setVariantId(''); setSearch(''); setError(''); setNotice(''); }
   function navigate(next: Page) { setPage(next); setSearch(''); setError(''); setNotice(''); }
-  function open(next: Modal) { setError(''); setNotice(''); setModal(next); }
+  function open(next: Modal) { movement.current.key = ''; setError(''); setNotice(''); setModal(next); }
   function close() { if (!busy) { setModal(null); setError(''); } }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -91,9 +94,11 @@ export function App() {
       } else if (modal === 'price' && selectedVariant) {
         await api.updatePrice(org, selectedVariant.productId, selectedVariant.id, parsePrice(value('price')));
       } else if (modal === 'movement' && selectedVariant) {
-        await api.move(org, selectedVariant.id, { eventId: crypto.randomUUID(), direction: value('direction') === 'out' ? 'out' : 'in', quantity: Number(value('quantity')) });
+        const key = JSON.stringify([org, selectedVariant.id, value('direction'), value('quantity')]);
+        if (movement.current.key !== key) movement.current = { key, eventId: crypto.randomUUID() };
+        await api.move(org, selectedVariant.id, { eventId: movement.current.eventId, direction: value('direction') === 'out' ? 'out' : 'in', quantity: Number(value('quantity')) });
       } else throw new Error('Selecione um item.');
-      setModal(null); setRevision((previous) => previous + 1); setNotice('Alteração registrada na demonstração.');
+      setModal(null); setRevision((previous) => previous + 1); setNotice(remote ? 'Alteração registrada.' : 'Alteração registrada na demonstração.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível concluir.');
     } finally { setBusy(false); }
@@ -102,7 +107,7 @@ export function App() {
   const filteredProducts = details.filter((item) => (item.name + ' ' + item.variants.map((v) => v.sku + ' ' + v.name).join(' ')).toLowerCase().includes(search.toLowerCase()));
   const filteredVariants = variants.filter((v) => (v.productName + ' ' + v.name + ' ' + v.sku).toLowerCase().includes(search.toLowerCase()));
   const pageTitle = navigation.find((item) => item.id === page)!.name;
-  function selectVariant(v: Variant) { setProductId(v.productId); setVariantId(v.id); setPage('inventory'); setSearch(''); }
+  function selectVariant(v: Variant) { setProductId(v.productId); if (variantId !== v.id) setHistory([]); setVariantId(v.id); setPage('inventory'); setSearch(''); }
   function variantFields() {
     return <><label>SKU<input name="sku" placeholder="CAM-PT-M" maxLength={64} required /></label><label>Nome da variante<input name="variant" placeholder="Preta · M" maxLength={120} required /></label><label>Preço (R$)<input name="price" inputMode="decimal" placeholder="49,90" required /></label></>;
   }
@@ -113,16 +118,18 @@ export function App() {
       <div className="workspace"><span>ESPAÇO DE TRABALHO</span><label className="sr-only" htmlFor="org">Empresa</label><select id="org" value={org} onChange={(event) => changeOrg(event.target.value)}>{organizations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button className="workspace-add" onClick={() => open('organization')}><Plus size={15}/> Nova empresa</button></div>
       <div className="nav-label">OPERAÇÃO</div>
       <nav aria-label="Navegação principal">{navigation.map(({ id, name, icon: Icon }) => <button key={id} className={page === id ? 'nav active' : 'nav'} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={18}/>{name}<ChevronRight size={15}/></button>)}</nav>
-      <div className="sidebar-footer"><CircleHelp size={18}/><div>Ambiente de demonstração<small>Dados fictícios · uso local</small></div></div>
+      <div className="sidebar-footer"><CircleHelp size={18}/><div>{remote ? 'API local' : 'Ambiente de demonstração'}<small>{remote ? 'Dados persistentes' : 'Dados fictícios · uso local'}</small></div></div>
     </aside>
     <main>
-      <header className="topbar"><div className="breadcrumb">Commerce <ChevronRight size={14}/> <strong>{pageTitle}</strong></div><div className="profile"><span className="demo-badge">DEMONSTRAÇÃO</span><span className="avatar" title="Usuário fictício">D</span></div></header>
+      <header className="topbar"><div className="breadcrumb">Commerce <ChevronRight size={14}/> <strong>{pageTitle}</strong></div><div className="profile">{remote ? <button className="secondary" disabled={busy} onClick={logout}>Sair</button> : <><span className="demo-badge">DEMONSTRAÇÃO</span><span className="avatar" title="Usuário fictício">D</span></>}</div></header>
       <div className="content">
-        <div className="banner"><span className="status-dot"/> Dados simulados, sem conexão com o backend. As alterações são perdidas ao recarregar a página.</div>
+        <div className="banner"><span className="status-dot"/> {remote ? 'API local · Alterações salvas no banco. Ao recarregar, entre novamente.' : 'Dados simulados, sem conexão com o backend. As alterações são perdidas ao recarregar a página.'}</div>
         <div className="page-heading"><div><p className="eyebrow">{currentOrg?.name ?? 'EMPRESA'}</p><h1>{pageTitle}</h1><p>{page === 'overview' ? 'Acompanhe seu catálogo e controle as operações de estoque.' : page === 'catalog' ? 'Gerencie seus produtos, SKUs e preços.' : 'Acompanhe entradas, saídas e saldos de cada SKU.'}</p></div>{page !== 'inventory' && canWrite && <button className="primary" onClick={() => open('product')}><Plus size={17}/> Novo produto</button>}</div>
         {notice && <div className="notice" role="status">{notice}<button aria-label="Fechar aviso" onClick={() => setNotice('')}><X size={16}/></button></div>}
         {error && !modal && <div className="error" role="alert">{error}</div>}
-        {loading ? <div className="panel empty">Carregando catálogo…</div> : <>
+        {loading ? <div className="panel empty">Carregando catálogo…</div> : loadFailed ?
+          <button className="secondary" onClick={() => { setError(''); setRevision(r => r + 1); }}>Tentar novamente</button> :
+          !currentOrg ? <section className="panel empty"><h2>Crie sua primeira empresa</h2><button className="primary" onClick={() => open('organization')}>Criar empresa</button></section> : <>
           {page === 'overview' && <>
             <div className="metrics">{[{ label: 'Produtos cadastrados', value: products.length, icon: Package }, { label: 'SKUs ativos', value: variants.length, icon: Boxes }, { label: 'Unidades em estoque', value: totalStock, icon: Warehouse }].map(({ label, value, icon: Icon }) => <div className="metric" key={label}><div><p>{label}</p><strong>{value}</strong></div><div className="metric-icon"><Icon size={22}/></div></div>)}</div>
             <section className="panel"><div className="panel-heading"><div><h2>Seu catálogo</h2><p>Produtos recentes da empresa selecionada.</p></div><button className="secondary" onClick={() => navigate('catalog')}>Ver catálogo <ChevronRight size={16}/></button></div>
