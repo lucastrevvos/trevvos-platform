@@ -60,20 +60,51 @@ it('keeps record sync independent, ordered and scoped to the authenticated drive
         )
       ).rows;
     expect(await rows()).toEqual([{ cents: 1200 }, { cents: 1200 }]);
-    await a({ ...batch, seq: 3, changes: [{ ...value, cents: 1700 }] }).expect(
+    const policy = {
+      action: 'policy',
+      control: 1,
+      paused: true,
+      marketVersion: 0,
+    };
+    await a(policy).expect(200);
+    await a({ ...batch, seq: 2, control: 1 }).expect(409);
+    expect(await rows()).toEqual([{ cents: 1200 }, { cents: 1200 }]);
+    await a({ ...policy, control: 2, paused: false, marketVersion: 1 }).expect(
       200,
     );
+    await a(policy).expect(409);
     await a({ ...batch, seq: 2 }).expect(409);
+    await a({ ...policy, control: 3, paused: false }).expect(200);
+    await a({
+      ...batch,
+      control: 3,
+      seq: 3,
+      changes: [{ ...value, cents: 1700 }],
+    }).expect(200);
+    await a({ ...batch, control: 3, seq: 2 }).expect(409);
     expect(await rows()).toEqual([{ cents: 1200 }, { cents: 1700 }]);
-    await a({ ...batch, seq: 4, changes: [{ key, kind: 'DELETE' }] }).expect(
-      200,
-    );
+    await a({
+      ...batch,
+      control: 3,
+      seq: 4,
+      changes: [{ key, kind: 'DELETE' }],
+    }).expect(200);
     expect(await rows()).toEqual([{ cents: 1200 }]);
-    await a({ ...batch, seq: 5 }).expect(200);
+    await a({ ...batch, control: 3, seq: 5 }).expect(200);
     await a({ action: 'revoke' }).expect(200);
     await a({ action: 'enable' }).expect(403);
     await a({ ...batch, seq: 6 }).expect(403);
     expect(await rows()).toEqual([{ cents: 1200 }]);
+    const other = randomUUID();
+    await b({ action: 'enable', stream: other }).expect(200);
+    await b({ ...batch, stream: other }).expect(200);
+    await b({ action: 'erase' }).expect(200);
+    await b({ ...batch, stream: other, seq: 2 }).expect(403);
+    expect(await rows()).toEqual([]);
+    const fresh = randomUUID();
+    await b({ action: 'enable', stream: fresh }).expect(200);
+    await b({ action: 'erase' }).expect(200);
+    await b({ ...batch, stream: fresh }).expect(200);
     const delayed = randomUUID();
     await a({ action: 'revoke', stream: delayed }).expect(200);
     await a({ action: 'enable', stream: delayed }).expect(403);
