@@ -20,6 +20,17 @@ function invalid() {
 export class MercadoLivreService {
   constructor(private readonly db: DatabaseService, private readonly orgs: OrganizationsService) {}
 
+  async status(org: string, actor: AuthenticationContext) {
+    configuration();
+    return this.db.transaction(async client => {
+      await this.orgs.authorize(client, actor.userId, org, 'channels:connect');
+      const result = await client.query<{ seller_id: string }>(
+        'SELECT seller_id FROM commerce.ml_connections WHERE organization_id=$1', [org]);
+      const seller = result.rows[0];
+      return seller ? { connected: true, sellerId: seller.seller_id } : { connected: false };
+    });
+  }
+
   async start(org: string, actor: AuthenticationContext) {
     const config = configuration();
     const state = nonce();

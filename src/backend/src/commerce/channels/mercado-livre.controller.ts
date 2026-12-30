@@ -12,6 +12,14 @@ const channel = 'commerce/organizations/:organizationId/channels/mercadolivre';
 export class MercadoLivreController {
   constructor(private readonly service: MercadoLivreService) {}
 
+  @Get(channel + '/status')
+  @UseGuards(AuthenticationGuard)
+  @Header('Cache-Control', 'no-store')
+  status(@Req() req: AuthenticatedRequest, @Param('organizationId', ParseUUIDPipe) org: string) {
+    if (!req.auth) throw new UnauthorizedException();
+    return this.service.status(org, req.auth);
+  }
+
   @Post(channel + '/authorize')
   @UseGuards(AuthenticationGuard)
   @Header('Cache-Control', 'no-store')

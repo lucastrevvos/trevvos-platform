@@ -85,6 +85,9 @@ describe('Commerce Mercado Livre (e2e)', () => {
     await start().set('Authorization', other.auth).expect(404);
     await join(org.id, owner.auth, other.auth, 'admin');
     await start().set('Authorization', other.auth).expect(403);
+    const status = () => request(app.getHttpServer()).get(org.path + '/status');
+    await status().expect(401);
+    await status().set('Authorization', other.auth).expect(403);
   });
 
   it('binds a one-time receipt to session and organization and seals credentials', async () => {
@@ -112,6 +115,10 @@ describe('Commerce Mercado Livre (e2e)', () => {
     expect(responses.map(x => x.status).sort()).toEqual([200, 400]);
     expect(provider).toHaveBeenCalledTimes(1);
     expect(responses.find(x => x.status === 200)?.body).toEqual({ connected: true, sellerId: '12345678' });
+    await http.get(org.path + '/status').set('Authorization', owner.auth)
+      .expect(200, { connected: true, sellerId: '12345678' });
+    await http.get(second.path + '/status').set('Authorization', owner.auth)
+      .expect(200, { connected: false });
     const rows = await database.query<{ credentials_box: Buffer }>(
       'SELECT credentials_box FROM commerce.ml_connections WHERE organization_id=$1', [org.id]);
     expect(rows.rows[0].credentials_box.includes('secret-')).toBe(false);
