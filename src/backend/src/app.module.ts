@@ -7,6 +7,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { DriversModule } from './drivers/drivers.module.js';
 import { OffersModule } from './offers/offers.module.js';
+import { RecordsModule } from './records/records.module.js';
 import { CommerceModule } from './commerce/commerce.module.js';
 
 @Module({
@@ -21,6 +22,7 @@ import { CommerceModule } from './commerce/commerce.module.js';
     IdentityModule,
     DriversModule,
     OffersModule,
+    RecordsModule,
     CommerceModule,
   ],
   controllers: [AppController],
