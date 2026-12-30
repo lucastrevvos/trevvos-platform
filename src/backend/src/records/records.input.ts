@@ -89,16 +89,35 @@ export function parseSync(input: unknown) {
         stream,
       ),
   );
+  if (action === 'erase') {
+    check(Object.keys(input).length === 3);
+    return { action, stream, version } as const;
+  }
+  const { control, paused, marketVersion } = input;
+  if (action === 'policy') {
+    check(
+      Object.keys(input).length === 6 &&
+        integer(control, Number.MAX_SAFE_INTEGER, 1),
+    );
+    check(
+      typeof paused === 'boolean' &&
+        (marketVersion === 0 || marketVersion === 1),
+    );
+    return { action, stream, version, control, paused, marketVersion } as const;
+  }
   if (action === 'enable' || action === 'revoke') {
     check(Object.keys(input).length === 3);
     return { action, stream, version } as const;
   }
   check(
     action === 'batch' &&
-      Object.keys(input).length === 5 &&
+      (control === undefined
+        ? Object.keys(input).length === 5
+        : Object.keys(input).length === 6 &&
+          integer(control, Number.MAX_SAFE_INTEGER, 1)) &&
       integer(seq, Number.MAX_SAFE_INTEGER, 1),
   );
   check(Array.isArray(changes) && changes.length >= 1 && changes.length <= 50);
   check(new Set(changes.map(validateRow)).size === changes.length);
-  return { action, stream, version, seq, changes } as const;
+  return { action, stream, version, seq, changes, control } as const;
 }

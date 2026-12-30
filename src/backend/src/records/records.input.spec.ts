@@ -36,3 +36,32 @@ describe('private driver record input', () => {
     expect(() => parseSync({ ...batch, ...overrides })).toThrow();
   });
 });
+
+describe('record choices', () => {
+  const policy = {
+    action: 'policy',
+    stream: randomUUID(),
+    version: 1,
+    control: 1,
+    paused: false,
+    marketVersion: 0,
+  };
+  it('requires a separate version for market participation', () => {
+    expect(parseSync(policy)).toEqual(policy);
+    expect(parseSync({ ...policy, marketVersion: 1 })).toEqual({
+      ...policy,
+      marketVersion: 1,
+    });
+  });
+  it.each([
+    { control: 0 },
+    { paused: 1 },
+    { marketVersion: true },
+    { marketVersion: 2 },
+    { action: 'enable' },
+    { action: 'erase' },
+    { driverId: randomUUID() },
+  ])('rejects ambiguous decisions %#', (fields) => {
+    expect(() => parseSync({ ...policy, ...fields })).toThrow();
+  });
+});
