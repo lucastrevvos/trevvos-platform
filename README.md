@@ -17,27 +17,32 @@ superada pelos fatos e formalmente encerrada pelo
 já constroem o backend sob as regras de [`AGENTS.md`](AGENTS.md) e da
 [constituição do Spec Kit](.specify/memory/constitution.md).
 
-**Esse trabalho ainda não foi mesclado em `main`.** Toda a evolução do backend, de Commerce e
-de parte do KM One vive em uma cadeia de branches de feature à frente de `main`. Não trate
-`main` como o estado atual do produto; consulte o
-[plano de reconciliação de `main`](docs/operations/main-reconciliation-plan.md) antes de propor
-qualquer merge.
+**`main` e as branches de feature divergiram de forma independente**, não em uma relação de
+"main congelada, tudo em branch". `main` já contém o backend e a evolução mais recente de
+registros privados, privacidade e um painel administrativo do KM One; o trabalho de canais de
+venda e OAuth do Mercado Livre deste PR vive apenas em `feat/commerce-006-oauth`. Verifique a
+divergência real antes de qualquer afirmação sobre o estado de `main` — consulte o
+[plano de reconciliação de `main`](docs/operations/main-reconciliation-plan.md), cujos números
+devem ser reconferidos a cada consulta, não citados de memória.
 
 ## Aplicações e publicação
 
 | Aplicação | Caminho | Tecnologia | Publicação |
 | --- | --- | --- | --- |
-| Trevvos API | `src/backend` | NestJS / TypeScript / PostgreSQL | Azure Container Apps via `backend-deploy.yml` (manual, `workflow_dispatch`, restrito a `main`) |
+| Trevvos API | `src/backend` | NestJS / TypeScript / PostgreSQL | Azure Container Apps, ambiente de desenvolvimento (`rg-trevvos-dev` / `ca-trevvos-api-br-dev`) via `backend-deploy.yml` (`workflow_dispatch`, restrito a `main`; já executado com sucesso) |
 | Trevvos Web | `src/frontend/trevvos-web` | Next.js / React / TypeScript | Azure Static Web Apps; exportação em `out` |
 | Trevvos Commerce | `src/frontend/trevvos-commerce` | React / Vite | Dashboard do proprietário para canais de venda (Commerce) |
 | KM One Landing | `src/frontend/kmone-landing` | React / Vite | Azure Static Web Apps; build em `dist` |
 
 Os workflows Azure em `.github/workflows` permanecem independentes entre si. O portal Next.js,
 seus ícones e a página de privacidade do KM One com atualização de 21/11/2026 correspondem à
-`main` reconciliada em `daa15d8`. A configuração de proxy existente foi preservada. O backend
-tem workflows próprios: `backend-ci.yml` (lint, typecheck, testes, build e integração contra
-PostgreSQL descartável), `backend-migrations-ci.yml` (roundtrip de migrations em PRs para
-`main`) e `backend-deploy.yml` (publicação manual, sujeita a aprovação humana).
+`main` reconciliada em `daa15d8`; `main` seguiu evoluindo desde então. A configuração de proxy
+existente foi preservada. O backend tem workflows próprios: `backend-ci.yml` (lint, typecheck,
+testes, build e integração contra PostgreSQL descartável), `backend-migrations-ci.yml` (reaplica
+todas as migrations, reverte **apenas a mais recente** e reaplica — não é um roundtrip completo
+de todas as migrations) e `backend-deploy.yml` (`workflow_dispatch` contra o ambiente de
+desenvolvimento; a aprovação humana antes de disparar o deploy é uma regra documentada em
+`AGENTS.md`, não um `environment` de aprovação configurado no GitHub Actions).
 
 Para desenvolvimento, use o `package.json` de cada aplicação: `npm ci`, `npm run dev`/`npm run
 start:dev` e `npm run build`. Consulte [desenvolvimento local](docs/operations/local-development.md)

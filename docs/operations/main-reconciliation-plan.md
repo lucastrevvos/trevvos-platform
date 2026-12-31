@@ -4,77 +4,119 @@ Este documento é um plano. Nenhuma etapa dele foi executada na missão TREVVOS-
 missão apenas o registra, por restrição explícita de não realizar merge para `main`, não fazer
 deploy e não executar operações destrutivas. Execução depende de aprovação humana explícita.
 
-## Estado atual da divergência
+> **Correção pós-revisão:** a versão anterior deste documento descrevia `main` como congelada em
+> `7d12bf1` com 0 commits exclusivos e a linha de feature com 52 commits exclusivos. Uma revisão
+> independente do PR #42 (31/12/2026) verificou diretamente no GitHub que isso estava incorreto:
+> `main` já havia avançado para `5580aad` (merge do PR #40, KM One Admin) com commits próprios
+> não presentes nas branches de feature. A seção abaixo foi reescrita com os números
+> reverificados naquele momento. **Esses números mudam a cada push para `main` ou para a branch
+> de feature — reconfira com os comandos abaixo antes de agir, não cite este documento de
+> memória.**
 
-`main` está parada em `7d12bf1` (02/12/2026, reconciliação do arquivamento .NET e boundary
-DECA). A partir dali, `main` tem **0 commits exclusivos** e a linha de desenvolvimento ativa
-(`feat/commerce-006-oauth` e ancestrais) tem **52 commits exclusivos** não presentes em `main`
-(`git rev-list --left-right --count main...chore/agents-002-governance`), incluindo:
+## Como reverificar a divergência
 
-- Todo o backend NestJS (bootstrap, persistência PostgreSQL, Identity V1, containerização,
-  ingress Azure) — ADRs 0010 e 0011.
-- Ofertas coletivas, insights de mercado, consentimento v2/v3 do KM One.
-- Todo o módulo Commerce (TC-001 a TC-006: organizações, membership, catálogo, estoque,
-  dashboard web, canais e OAuth do Mercado Livre) — ADR 0012.
-- Ajustes de CI de backend/migrations e isolamento de banco de testes — ADR 0010.
+```text
+git fetch origin
+git rev-list --left-right --count origin/main...origin/<branch-de-feature>
+git merge-base origin/main origin/<branch-de-feature>
+git log origin/<branch-de-feature>..origin/main --oneline   # commits só em main
+git log origin/main..origin/<branch-de-feature> --oneline   # commits só na feature
+gh run list --repo lucastrevvos/trevvos-platform --branch main --limit 10 --json name,status,conclusion,headSha
+```
 
-## Por que isso importa para deploy e migrations
+A última linha confirma o que de fato rodou (e com qual resultado) no SHA atual de `main` —
+não presuma o comportamento de CI/CD a partir do YAML sozinho; o workflow pode já ter sido
+executado com outro código-fonte.
 
-- `backend-deploy.yml` só roda por `workflow_dispatch` e seu job `validate` exige
-  `github.ref == 'refs/heads/main'`. Hoje, disparar esse workflow contra `main` falharia já em
-  `npm ci`, porque `main` não tem `src/backend/package.json`. Nenhum deploy real de backend é
-  possível antes da reconciliação.
-- `backend-migrations-ci.yml` só dispara em push/PR para `main` tocando `src/backend/migrations/**`.
-  Hoje ele nunca roda, porque `main` não tem esse diretório. Na primeira reconciliação, ele
-  passará a rodar de verdade e deve ser tratado como gate obrigatório antes do merge, não como
-  formalidade — ele faz roundtrip real de todas as migrations (`migrate` → `rollback` →
-  `migrate`) contra PostgreSQL descartável.
-- `backend-ci.yml` já roda em `push`/`pull_request` para `feat/**` e `main`, então a validação
-  de lint/typecheck/teste/build/`npm audit` e a integração com PostgreSQL já são exercitadas
-  continuamente na branch atual — a reconciliação não introduz um gate novo nesse ponto, apenas
-  o estende para rodar também a partir de `main`.
-- Segredos de produção (`ML_CLIENT_ID`, `ML_CLIENT_SECRET`, `ML_KEY_HEX`, segredo do JWT,
-  `DATABASE_URL` de produção, credenciais Azure OIDC) precisam existir no cofre do ambiente de
-  produção antes do primeiro deploy real — isso é anterior e independente da reconciliation de
-  `main`, mas deve ser verificado antes de qualquer `workflow_dispatch` de deploy.
-- ADR 0010 exige configurar manualmente os limites de timeout (`statement_timeout`,
-  `lock_timeout`, `idle_in_transaction_session_timeout`) no banco de produção antes do primeiro
-  deployment — isso bloqueia deploy, não apenas merge.
+## Estado verificado em 31/12/2026
 
-## Abordagem proposta (para aprovação humana)
+Ancestral comum (`merge-base`) entre `main` e `feat/commerce-006-oauth`: `3cc7e3f`.
 
-1. **Não reconciliar tudo de uma vez.** Os 52 commits cobrem múltiplos épicos (backend
-   foundation, Identity V1, ofertas coletivas, insights, Commerce TC-001–006). Avaliar se a
-   reconciliação deve ser um único PR grande de `feat/commerce-006-oauth` → `main`, ou uma série
-   de PRs menores por épico, replicando a cadeia de branches já existente. PRs menores reduzem
-   risco de revisão, mas exigem decidir a ordem de integração.
-2. **Revisão humana do diff completo antes de abrir o PR**, com atenção a: mudanças de
-   autenticação/autorização (exigem ADR, já cobertas por 0011/0012), mudanças de schema
-   (`src/backend/migrations/**`) e qualquer divergência entre o que os ADRs descrevem e o que o
-   código faz.
-3. **Confirmar que `backend-migrations-ci.yml` passa** contra o diff completo antes do merge —
-   hoje ele nunca rodou para este conjunto de migrations em conjunto; rodar isoladamente por
-   branch não garante que o roundtrip completo (da primeira à última migration) seja limpo.
-4. **Verificar o cofre de produção** (Azure) para todas as variáveis exigidas por
-   `backend-deploy.yml` (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`) e pelas
-   envs de aplicação (`ML_*`, segredo do JWT, `DATABASE_URL`) — nenhuma delas foi inspecionada
-   nesta missão, por restrição de não acessar segredos.
-5. **Aplicar os limites de timeout do ADR 0010 no banco de produção** antes de qualquer
-   `workflow_dispatch` de `backend-deploy.yml`, e validar com a consulta SQL documentada nesse
-   ADR.
-6. **Aprovação humana explícita para o merge em si e para o primeiro deploy.** Nenhum agente
-   deve executar as etapas 1–5 como autorização implícita para mesclar ou implantar.
-7. **Após o merge**, atualizar `AGENTS.md`/`README.md` se necessário (eles já descrevem o estado
-   pós-reconciliação nesta missão, então o trabalho remanescente deve ser apenas confirmar que
-   nada mudou entre esta missão e a execução real do merge) e comunicar o novo estado de `main`
-   via Issue/PR, conforme o
+- `main` estava em `5580aad` (merge do PR #40 "KM One Admin"), com **9 commits exclusivos**
+  desde `3cc7e3f`: painel administrativo do KM One, ingestão de registros privados com proteção
+  contra replay, e os PRs #37–#40 que os introduziram. `main` já contém `src/backend` completo
+  (NestJS, PostgreSQL, migrations, workflows de backend) — não é uma branch "sem backend".
+- `feat/commerce-006-oauth` tinha **3 commits exclusivos** desde o mesmo ancestral: vínculo de
+  vendedor Mercado Livre via OAuth PKCE e a UI de conexão no dashboard do proprietário.
+- `chore/agents-002-governance` (esta missão) tinha 9 commits exclusivos de `main`: os 3 de
+  `feat/commerce-006-oauth` mais os 6 desta missão de governança.
+- Ou seja: **não existe uma relação "main atrás, feature na frente"**. As duas branches
+  divergiram de forma independente a partir de `3cc7e3f`, cada uma com trabalho real e exclusivo
+  que a outra não tem. Reconciliar significa integrar os dois lados, não simplesmente avançar
+  `main` até a ponta de uma branch de feature.
+
+## O que já roda de verdade contra `main` (evidência de execução, não só leitura do YAML)
+
+A consulta `gh run list --branch main` em 31/12/2026 mostrou, no SHA `5580aad` e em commits
+anteriores de `main` (`c8f6949`, `eaa3bb1`): `Backend CI`, `Backend Migration CI`, `KM One Admin
+CI` e **`Backend Deploy`**, todos com conclusão `success`. Ou seja:
+
+- O backend já é buildado, testado e migrado a partir de `main` rotineiramente.
+- **O deploy para o ambiente de desenvolvimento (`rg-trevvos-dev` / `ca-trevvos-api-br-dev`) já
+  aconteceu múltiplas vezes com sucesso.** Não há nenhum bloqueio técnico a um novo
+  `workflow_dispatch` de `backend-deploy.yml` hoje — a exigência de aprovação humana antes de
+  disparar esse workflow é uma regra documentada em `AGENTS.md`, não um `environment` de
+  aprovação configurado no job `deploy` do GitHub Actions.
+- `backend-migrations-ci.yml` aplica todas as migrations pendentes, **reverte apenas a mais
+  recente**, e reaplica — não é um roundtrip de todas as migrations desde a primeira. Passar
+  nesse gate não comprova que uma reversão completa da cadeia de migrations funcionaria.
+- Publicar uma branch ou abrir/atualizar um PR neste repositório já dispara um preview da
+  Vercel (confirmado pelo comentário automático do bot `vercel` no próprio PR #42). Isso não é
+  deploy de produção, mas é publicação automática de conteúdo a partir do push — deve ser
+  levado em conta antes de qualquer push, não só antes de merge/deploy explícito.
+
+## Por que isso muda a abordagem
+
+- Não se trata de "aplicar 52 commits represados"; trata-se de integrar dois conjuntos de
+  mudanças exclusivas e reais (9 commits em `main`, 3 em `feat/commerce-006-oauth`), preservando
+  ambos. Uma reconciliação ingênua que apenas avance `main` para a ponta de uma branch de
+  feature perderia o trabalho exclusivo da outra.
+- O deploy de backend já é uma realidade operacional no ambiente de desenvolvimento a partir de
+  `main`; o risco a tratar não é "nenhum deploy é possível", e sim "deploy já acontece sem gate
+  técnico de aprovação, apenas por convenção documentada".
+- Segredos e configuração do ambiente de desenvolvimento (`rg-trevvos-dev`) já existem e
+  funcionam, dado que os runs de `Backend Deploy` tiveram sucesso. Não foi verificado nesta
+  missão (por restrição de não acessar segredos) se existe um ambiente de **produção** distinto,
+  nem sua configuração — não presumir que dev e produção são o mesmo recurso, nem o oposto.
+- ADR 0010 exige evidência de timeouts efetivos no banco de cada ambiente antes do respectivo
+  deployment; isso permanece válido e não foi verificado para o ambiente atual de
+  `rg-trevvos-dev` nesta missão.
+
+## Abordagem proposta (para aprovação humana — não executar sem ela)
+
+1. **Mapear precisamente os commits exclusivos de cada lado** com os comandos da seção acima,
+   imediatamente antes de qualquer ação — não reaproveitar os números deste documento sem
+   reconferir.
+2. **Decidir uma estratégia de integração coordenada**, não uma reconciliação unilateral: por
+   exemplo, PR de `main` → `feat/commerce-006-oauth` (ou vice-versa) revisado por humano, ou
+   duas branches menores por épico. A decisão de qual lado "recebe" o quê é de produto/arquitetura,
+   não técnica, e cabe ao proprietário.
+3. **Revisar o diff completo da integração proposta**, com atenção a mudanças de
+   autenticação/autorização (ADRs 0011/0012), mudanças de schema (`src/backend/migrations/**`
+   de ambos os lados) e qualquer divergência entre ADRs e código.
+4. **Confirmar `backend-migrations-ci.yml` contra o conjunto final de migrations integrado**,
+   sabendo que ele testa apenas a reversão da migration mais recente, não a cadeia completa.
+5. **Antes de qualquer novo `workflow_dispatch` de `backend-deploy.yml`**, confirmar que ele
+   continua restrito ao ambiente de desenvolvimento, ou levantar explicitamente se existe (ou é
+   necessário criar) um ambiente de produção separado, com gate técnico (`environment` com
+   revisores obrigatórios no GitHub) em vez de depender só de convenção documentada.
+6. **Aprovação humana explícita para a integração em si e para qualquer deploy**, inclusive em
+   ambiente de desenvolvimento — nenhum agente deve tratar os passos 1–5 como autorização
+   implícita.
+7. **Depois da integração**, reverificar se `AGENTS.md`/`README.md` ainda descrevem o estado
+   real (eles podem já estar desatualizados pelo tempo que passar entre esta missão e a
+   execução) e comunicar o novo estado via Issue/PR, conforme o
    [protocolo de transferência de missões](agent-mission-handoff.md).
 
 ## Pendências explícitas
 
-- Confirmar com o proprietário se a reconciliação será um PR único ou uma série por épico.
-- Confirmar o estado real do cofre de produção Azure (fora do escopo de leitura desta missão).
+- Confirmar com o proprietário a estratégia de integração (qual lado recebe o quê, ou PRs
+  menores por épico).
+- Confirmar se existe ambiente de produção distinto do `rg-trevvos-dev` observado, e sua
+  configuração de segredos/timeouts — não verificado nesta missão.
+- Avaliar adicionar um `environment` com aprovação obrigatória ao job `deploy` de
+  `backend-deploy.yml` como controle técnico, já que hoje a aprovação humana é apenas uma regra
+  documentada.
 - Confirmar se o remote `trevvos-api` (ver
   [alinhamento com a constituição](spec-kit-constitution-alignment.md), item 4) tem relação com
-  este plano antes de prosseguir — se houver intenção de mover o backend para esse repositório,
-  a reconciliação de `main` neste monorepo pode ser afetada ou redundante.
+  este plano antes de prosseguir.

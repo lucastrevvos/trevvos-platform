@@ -18,7 +18,22 @@ necessidade de operação multiagente.
 ## Isolamento durante a execução
 
 - Cada missão ativa usa seu próprio `git worktree`, criado a partir da branch base correta e
-  verificada como sincronizada com o remoto antes da criação.
+  verificada como sincronizada com o remoto antes da criação. Antes de criar um worktree,
+  confirme que a branch base existe e está sincronizada com a origem (`git fetch` +
+  comparação), e que você está na raiz correta do repositório — checkouts aninhados já
+  ocorreram neste repositório (ver TREVVOS-AGENTS-001). Exemplo para iniciar uma missão nova:
+
+  ```text
+  git fetch origin
+  git worktree add -b chore/<slug-da-missao> ../trevvos-platform-<slug-da-missao> origin/<branch-base>
+  ```
+
+- Um `git worktree` isola apenas a árvore de arquivos e o índice do Git. **Ele não isola banco
+  de dados, portas locais, credenciais ou outros recursos externos.** Dois agentes em worktrees
+  diferentes ainda podem colidir se apontarem para o mesmo banco de testes, a mesma porta de
+  dev server, ou o mesmo recurso Azure. O relatório de transferência (abaixo) deve declarar
+  explicitamente quais recursos externos a missão usou, para que a próxima missão simultânea
+  evite o mesmo recurso ou coordene o uso.
 - Um agente não modifica a branch, o worktree ou os commits de outra missão em andamento sem
   coordenação explícita registrada na Issue ou no PR correspondente.
 - Nenhum agente realiza merge para `main` ou deploy de produção por conta própria; essas ações
@@ -30,15 +45,23 @@ necessidade de operação multiagente.
 Ao concluir, pausar ou transferir uma missão para outro agente, o agente responsável produz um
 relatório de transferência contendo, no mínimo:
 
-1. **Arquivos alterados** — lista de caminhos tocados, com indicação de criação/edição.
-2. **Hashes dos commits** — na branch da missão, nunca em `main`.
-3. **Decisões tomadas** — incluindo ADRs criados ou superados, e o motivo de cada decisão.
-4. **Validações executadas** — comandos rodados (lint, typecheck, teste, build) e seus
+1. **Estado da missão** — um de: em execução, pausada, bloqueada, em revisão, concluída.
+2. **Base e HEAD** — branch base, SHA do último commit publicado no remoto e, se houver
+   trabalho não commitado, a lista desses arquivos (nunca o conteúdo de segredos).
+3. **Arquivos alterados** — lista de caminhos tocados, com indicação de criação/edição.
+4. **Hashes dos commits** — na branch da missão, nunca em `main`.
+5. **Decisões tomadas** — incluindo ADRs criados ou superados, e o motivo de cada decisão.
+6. **Validações executadas** — comandos rodados (lint, typecheck, teste, build) e seus
    resultados reais; se alguma validação não pôde ser executada, declarar o motivo, o risco
    residual e o comando pendente, conforme a constituição do Spec Kit (Princípio III).
-5. **Pendências** — o que ficou fora do escopo, bloqueado ou dependente de decisão humana.
-6. **Próximos passos** — ação recomendada para quem retomar a missão, incluindo se o PR está
-   pronto para revisão humana, se depende de outra missão, ou se requer decisão do proprietário.
+7. **Recursos externos em uso** — bancos de teste, portas, ambientes ou outros recursos
+   compartilhados tocados pela missão, para que missões simultâneas não colidam (ver seção
+   acima sobre limites do isolamento por `git worktree`).
+8. **Pendências** — o que ficou fora do escopo, bloqueado ou dependente de decisão humana.
+9. **Próximos passos e comandos pendentes** — ação recomendada para quem retomar a missão,
+   incluindo comandos/checks ainda não executados, se o PR está pronto para revisão humana, se
+   depende de outra missão, ou se requer decisão do proprietário. Instrução explícita de como
+   retomar (branch, worktree, SHA de partida).
 
 Esse relatório é entregue na descrição do Pull Request (usando o
 [template padrão](../../.github/PULL_REQUEST_TEMPLATE.md)) e, quando a missão for pausada antes

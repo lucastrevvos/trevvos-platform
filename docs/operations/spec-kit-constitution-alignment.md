@@ -15,16 +15,25 @@ A constituição exige que funcionalidades significativas comecem por uma especi
 Toda a entrega de Identity V1, Commerce (TC-001 a TC-006) e as atualizações do KM One
 posteriores foram documentadas por ADR e mensagens de commit, não pelo fluxo Spec Kit completo.
 
-**Não há contradição literal** — a constituição permite "mudanças pequenas de manutenção" sem
-especificação completa quando não alteram comportamento de produto, arquitetura ou limites de
-módulo, e vários desses commits não se enquadram nessa exceção. Isso é uma lacuna de aderência,
-não um conflito de regras.
+**Não há contradição literal.** O Princípio IX exige uma especificação aprovada com conteúdo
+mínimo (intenção, valor, requisitos, escopo, não objetivos, critérios de aceite) antes da
+implementação — não exige especificamente o ritual completo de ferramentas do Spec Kit
+(`specify → plan → tasks → implement`). Uma Issue bem escrita pode satisfazer o princípio
+quando cobre esse conteúdo mínimo e recebe aprovação prévia; os ADRs sozinhos não substituem
+essa especificação funcional, porque documentam decisão arquitetural, não necessariamente
+intenção/valor/escopo de produto. A lacuna real aqui é de evidência: não há como confirmar, só
+pelos ADRs e commits, se cada entrega de Commerce/KM One teve esse conteúdo mínimo aprovado
+antes da implementação, ou se foi decidido durante o trabalho.
 
-**Proposta para decisão humana:** escolher entre (a) retomar o fluxo Spec Kit para features de
-produto novas a partir de agora, tratando ADR como complementar e não substituto da
-especificação; ou (b) emendar o Princípio IX para reconhecer ADR + Issue como especificação
-leve equivalente em um monorepo brownfield já maduro, documentando a mudança como emenda MINOR
-com Sync Impact Report.
+**Proposta para decisão humana:** confirmar se houve aprovação prévia equivalente (ex.: em
+conversa com o proprietário) para as entregas já feitas; se não houver, tratar como lacuna de
+registro a corrigir daqui para frente, não necessariamente como violação a remediar
+retroativamente. Para o futuro, escolher entre (a) retomar o fluxo Spec Kit completo para
+features de produto novas; ou (b) formalizar que uma Issue com o conteúdo mínimo do Princípio IX
+e aprovação prévia é suficiente. Se a opção (b) redefinir o que o princípio exige, isso é uma
+emenda constitucional e deve seguir a seção "Governance" da própria constituição: redefinição de
+princípio é MAJOR, expansão é MINOR — a classificação correta cabe a quem aprovar a emenda, não
+deve ser presumida antecipadamente aqui.
 
 ## 2. Ausência de menção à operação multiagente na constituição
 
@@ -56,6 +65,12 @@ o princípio já está correto; o problema foi de execução, não de regra. Rec
 missões futuras tratem a criação do ADR como parte do Definition of Done antes de declarar a
 missão concluída, não como documentação a posteriori. O ADR 0013 desta missão segue essa
 recomendação.
+
+Nota à parte: o [ADR 0012](../decisions/0012-commerce-mercado-livre-oauth.md) tem título "Decisão
+proposta". Qualquer documento que o cite (incluindo este e o ADR 0013) deve tratá-lo como desenho
+documentado em desenvolvimento, não como aceite de QA já confirmado com o provedor real — a
+seção "Aceite pelo painel de QA" daquele ADR descreve um roteiro de verificação manual, não um
+resultado já registrado.
 
 ## 4. Simplicidade antes de abstração (Princípio V) vs. remoto `trevvos-api` e checkout aninhado
 

@@ -16,7 +16,9 @@ Nos dez dias seguintes, o backend foi de fato construído: bootstrap do NestJS, 
 PostgreSQL, identidade (Google OIDC, JWT, sessões renováveis) e containerização, documentados
 retroativamente pelo [ADR 0011](0011-trevvos-identity-v1.md) (12/12/2026, "registra a
 implementação existente, sem modificar regras ou contratos HTTP"). O módulo Commerce seguiu o
-mesmo padrão, culminando no OAuth do Mercado Livre do [ADR 0012](0012-commerce-mercado-livre-oauth.md).
+mesmo padrão, culminando no OAuth do Mercado Livre do [ADR 0012](0012-commerce-mercado-livre-oauth.md)
+— cujo título é "Decisão proposta"; este ADR trata o desenho documentado ali como arquitetura
+ativa em desenvolvimento, sem presumir que o aceite de QA com o provedor real já ocorreu.
 Nenhum ADR revogou formalmente a restrição dos ADRs 0008/0009 antes desta; `AGENTS.md`,
 `README.md` e `docs/operations/local-development.md` continuaram descrevendo `src/backend`
 como vazio até esta missão. Um diagnóstico de ambiente multiagente (TREVVOS-AGENTS-001)
@@ -26,9 +28,13 @@ para a transição a uma operação com múltiplos agentes de IA (Claude, ChatGP
 ## Decisão
 
 1. Revogar, a partir desta data, os itens 3 e 4 do ADR 0008 ("Reservar `src/backend` apenas com
-   `.gitkeep`"; "Não criar scaffolding... para a nova aplicação") e o item 6 do ADR 0009 ("`src/backend`
-   continua contendo exclusivamente `.gitkeep`"). Esses itens já estavam superados pelos fatos
-   documentados nos ADRs 0011 e 0012; este ADR apenas formaliza o que já ocorreu.
+   `.gitkeep`"; "Não criar scaffolding... para a nova aplicação"), a cláusula de execução
+   exclusivamente manual do item 8 do ADR 0008 ("Toda implementação futura será conduzida
+   manualmente pelo proprietário") e o item 6 do ADR 0009 ("`src/backend` continua contendo
+   exclusivamente `.gitkeep`"). Esses itens já estavam superados pelos fatos documentados nos
+   ADRs 0011 e 0012; este ADR apenas formaliza o que já ocorreu. O encerramento histórico da
+   missão original registrado no restante do item 8 do ADR 0008 não é desfeito — apenas sua
+   projeção sobre a construção futura deixa de valer.
 2. Declarar **NestJS + TypeScript sobre PostgreSQL sem ORM** (migrations via `dbmate`) como
    arquitetura ativa do backend, mantendo o monólito modular do [ADR 0001](0001-modular-monolith.md)
    e os limites de módulo de `docs/architecture/module-boundaries.md`.
@@ -46,10 +52,15 @@ para a transição a uma operação com múltiplos agentes de IA (Claude, ChatGP
 6. Não alterar o texto dos ADRs 0001–0012; eles permanecem como registro histórico das decisões
    e do contexto em que foram tomadas, inclusive onde hoje estão parcialmente superados por este
    ADR.
-7. `main` permanece não reconciliada com o trabalho de backend e Commerce construído desde o
-   ADR 0008. Este ADR não autoriza esse merge; ele é tratado separadamente no
-   [plano de reconciliação de `main`](../operations/main-reconciliation-plan.md), que ainda
-   depende de validação e aprovação humana antes de execução.
+7. `main` e as branches de feature deste trabalho divergiram de forma independente a partir de
+   um ancestral comum (`3cc7e3f`), não em uma relação de "main congelada, tudo em branch": em
+   31/12/2026, `main` estava em `5580aad` com 9 commits exclusivos (incluindo um painel
+   administrativo e registros privados do KM One), e `feat/commerce-006-oauth` tinha 3 commits
+   exclusivos (OAuth do Mercado Livre e vínculo de vendedor). Este ADR não autoriza nenhum
+   merge. A reconciliação é tratada separadamente no
+   [plano de reconciliação de `main`](../operations/main-reconciliation-plan.md), cujos números
+   devem ser reverificados a cada consulta — uma revisão independente já corrigiu uma versão
+   anterior deste documento que descrevia `main` como congelada desde `7d12bf1`.
 
 ## Consequências
 

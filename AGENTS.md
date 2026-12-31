@@ -34,10 +34,21 @@ a [constituição do Spec Kit](.specify/memory/constitution.md) tem precedência
   [ADR 0013](docs/decisions/0013-multi-agent-operation-and-deca-boundary-end.md) formaliza essa
   revogação. O Método DECA deixa de ser uma restrição à implementação autônoma; agentes de IA
   podem construir o backend sob as regras deste arquivo e da constituição do Spec Kit.
-- `main` ainda não contém esse trabalho — ele vive em uma cadeia de branches de feature que
-  nunca foi mesclada de volta. Não assuma que `main` reflete o estado real do backend. Antes de
-  qualquer merge para `main`, consulte
-  [docs/operations/main-reconciliation-plan.md](docs/operations/main-reconciliation-plan.md).
+- `main` e as branches de feature divergiram de forma independente a partir de um ancestral
+  comum; não assuma que uma é estritamente "mais nova" que a outra nem que `main` está
+  congelada. Antes de qualquer merge, verifique a divergência real com
+  `git rev-list --left-right --count origin/main...<branch>` e consulte
+  [docs/operations/main-reconciliation-plan.md](docs/operations/main-reconciliation-plan.md) —
+  os números daquele documento já foram contestados por revisão independente uma vez; trate-os
+  como ponto de partida a reverificar, não como fato assentado.
+- `backend-deploy.yml` já publica com sucesso a partir de `main` (via `workflow_dispatch`) no
+  ambiente de desenvolvimento (`rg-trevvos-dev` / `ca-trevvos-api-br-dev`); isso já aconteceu
+  múltiplas vezes. A exigência de aprovação humana para deploy é uma **regra documentada**
+  deste arquivo, não um controle técnico — o job `deploy` não declara `environment` no GitHub
+  Actions, então nada impede tecnicamente um agente com permissão de disparar o workflow de
+  fazê-lo sozinho. Trate a regra como vinculante por convenção até que exista um controle
+  técnico equivalente, e nunca disparar `workflow_dispatch` de deploy, nem indiretamente via
+  push/PR que acione previews (ex.: Vercel), sem autorização explícita.
 - Respeite as decisões operacionais já registradas nos ADRs 0009–0012 (reconciliação de `main`,
   isolamento de banco de testes, Identity V1, OAuth do Mercado Livre).
 
@@ -57,3 +68,9 @@ a [constituição do Spec Kit](.specify/memory/constitution.md) tem precedência
 - Deploys em produção (`backend-deploy.yml` e equivalentes) exigem aprovação humana explícita.
   Nenhum agente deve disparar `workflow_dispatch` de deploy ou mesclar para `main` por conta
   própria.
+- `npm run db:migrate`/`db:rollback`/`db:new` chamam `dbmate` diretamente contra o
+  `DATABASE_URL` configurado, sem o guard de `db:test:*` (ver [ADR 0010](docs/decisions/0010-isolated-test-database-and-postgresql-limits.md)).
+  Antes de rodar qualquer um desses comandos, confirme para qual banco `DATABASE_URL` aponta
+  sem ler ou ecoar o `.env`, e só execute automaticamente contra um banco descartável/isolado já
+  autorizado para a missão. Nunca execute esses comandos contra um banco de desenvolvimento
+  compartilhado ou de produção sem autorização humana específica para aquela execução.

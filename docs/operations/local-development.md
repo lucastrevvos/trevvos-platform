@@ -26,6 +26,15 @@ Use um banco PostgreSQL isolado para testes, conforme
 (ignorado pelo Git) ou do cofre do ambiente; nunca leia nem imprima esses arquivos em sessões
 de agente.
 
+**Atenção a `db:migrate`, `db:rollback` e `db:new`:** ao contrário de `db:test:migrate`/`db:test:status`,
+esses comandos chamam `dbmate` diretamente contra o `DATABASE_URL` configurado no ambiente,
+sem nenhum guard de destino. Antes de executar qualquer um deles, confirme para qual banco
+`DATABASE_URL` aponta — sem revelar credenciais — e só os execute automaticamente contra um
+banco descartável/isolado já autorizado para a missão corrente. Nunca execute `db:migrate` ou
+`db:rollback` contra um banco de desenvolvimento compartilhado ou de produção sem autorização
+humana explícita para aquela execução específica, mesmo que a missão já tenha autorização geral
+para alterar o backend.
+
 ## Frontends existentes
 
 Os arquivos e configurações dos frontends foram preservados. Execute os comandos
