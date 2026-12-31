@@ -35,7 +35,16 @@ export default function Login() {
             auto_select: false,
             callback: async ({ credential }: { credential: string }) => {
               try {
-                await request({ action: 'login', idToken: credential });
+                const response = await request<{ pending?: boolean }>({
+                  action: 'login',
+                  idToken: credential,
+                });
+                if (response.pending) {
+                  setError(
+                    'Identidade verificada. Acesso pendente de ativação pelo administrador.',
+                  );
+                  return;
+                }
                 location.replace('/');
               } catch (e) {
                 fail(e);

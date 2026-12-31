@@ -1,4 +1,9 @@
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  UnauthorizedException,
+  ForbiddenException,
+} from '@nestjs/common';
 
 import {
   IDENTITY_REPOSITORY,
@@ -50,6 +55,32 @@ export class IdentityService {
     const user = await this.provisionVerifiedIdentity(identity);
 
     return this.sessionService.create(user.id);
+  }
+
+  async loginOperator(
+    idToken: string,
+    audience: string,
+    email: string,
+    userId?: string,
+  ) {
+    const identity = await this.googleAuthService
+      .verifyIdToken(idToken, audience)
+      .catch(() => {
+        throw new UnauthorizedException();
+      });
+    if (
+      !identity.nonce ||
+      !(await this.authChallengeService.consume(identity.nonce))
+    ) {
+      throw new UnauthorizedException();
+    }
+    if (identity.email?.toLowerCase() !== email) throw new ForbiddenException();
+    const user = await this.provisionVerifiedIdentity(identity);
+    // Enrollment only creates an identity. No token until an operator pins its UUID.
+    if (!userId) return { pending: true } as const;
+    if (user.id !== userId) throw new ForbiddenException();
+    const { accessToken } = await this.sessionService.create(user.id);
+    return { accessToken };
   }
 
   async getCurrentUser(userId: string): Promise<User> {

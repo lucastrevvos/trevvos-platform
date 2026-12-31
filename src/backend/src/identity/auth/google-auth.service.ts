@@ -15,10 +15,10 @@ export class GoogleAuthService {
     }
   }
 
-  async verifyIdToken(idToken: string) {
+  async verifyIdToken(idToken: string, audience = this.clientId) {
     const ticket = await this.client.verifyIdToken({
       idToken,
-      audience: this.clientId,
+      audience,
     });
 
     const payload = ticket.getPayload();
