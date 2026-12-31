@@ -66,19 +66,25 @@ test(
     const port = await listen(reserve);
     await new Promise((resolve) => reserve.close(resolve));
     const origin = 'http://127.0.0.1:' + port;
+    const standalone = process.env.ADMIN_STANDALONE === '1';
     const child = spawn(
       process.execPath,
-      [
-        'node_modules/next/dist/bin/next',
-        'start',
-        '-H',
-        '127.0.0.1',
-        '-p',
-        String(port),
-      ],
+      standalone
+        ? ['.next/standalone/server.js']
+        : [
+            'node_modules/next/dist/bin/next',
+            'start',
+            '-H',
+            '127.0.0.1',
+            '-p',
+            String(port),
+          ],
       {
         env: {
           ...process.env,
+          PORT: String(port),
+          HOSTNAME: '127.0.0.1',
+          ADMIN_CLOUD: '0',
           NEXT_TELEMETRY_DISABLED: '1',
           ADMIN_ORIGIN: origin,
           TREVVOS_API_ORIGIN: 'http://127.0.0.1:' + apiPort,
@@ -107,7 +113,15 @@ test(
         headers: { origin: site, 'content-type': 'application/json', cookie },
         body: JSON.stringify(body),
       });
+    assert.deepEqual(await (await fetch(origin + '/health')).json(), {
+      status: 'ok',
+    });
     const query = { action: 'overview' };
+    assert.equal(
+      (await post({ action: 'drivers', search: 'x'.repeat(25000) })).status,
+      413,
+    );
+
     assert.equal(
       (await post(query, '', 'https://example.invalid')).status,
       403,

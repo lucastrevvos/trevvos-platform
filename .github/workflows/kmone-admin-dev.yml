@@ -1,0 +1,80 @@
+name: KM One Admin DEV
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/frontend/trevvos-admin/**'
+      - 'infra/kmone-admin/**'
+      - '.github/workflows/kmone-admin-dev.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/frontend/trevvos-admin/**'
+      - 'infra/kmone-admin/**'
+      - '.github/workflows/kmone-admin-dev.yml'
+permissions:
+  contents: read
+concurrency:
+  group: admin-dev-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          bash -n infra/kmone-admin/deploy.sh
+          az bicep build --file infra/kmone-admin/main.bicep --stdout >/dev/null
+      - run: docker build -t admin:test src/frontend/trevvos-admin
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        id: image
+        with:
+          context: src/frontend/trevvos-admin
+          push: true
+          tags: ghcr.io/lucastrevvos/trevvos-admin:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/lucastrevvos/trevvos-platform
+            org.opencontainers.image.revision=${{ github.sha }}
+  dev:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy only the DEV admin
+        env:
+          IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+        run: bash infra/kmone-admin/deploy.sh dev "$IMAGE_DIGEST"
