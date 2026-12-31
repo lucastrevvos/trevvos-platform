@@ -1,3 +1,4 @@
+import { AdminModule } from './admin/admin.module.js';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -24,6 +25,7 @@ import { CommerceModule } from './commerce/commerce.module.js';
     OffersModule,
     RecordsModule,
     CommerceModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],
