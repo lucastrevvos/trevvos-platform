@@ -30,6 +30,13 @@ export async function POST(req: NextRequest) {
   const secure = origin.startsWith('https://');
   if (!secure && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
     return reply({}, 503);
+  if (
+    secure &&
+    (!api.startsWith('https://') ||
+      req.headers.get('host') !== new URL(origin).host)
+  )
+    return reply({}, 403);
+  if (process.env.ADMIN_CLOUD === '1' && !secure) return reply({}, 503);
   const cookie = secure ? '__Host-kmadmin' : 'kmadmin';
   const options = {
     httpOnly: true,
@@ -67,7 +74,7 @@ export async function POST(req: NextRequest) {
       method: 'POST',
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.timeout(18000),
+      signal: AbortSignal.timeout(45000),
       headers: {
         'Content-Type': 'application/json',
         ...(path.startsWith('/admin/kmone/')
@@ -83,7 +90,39 @@ export async function POST(req: NextRequest) {
     return res;
   };
   try {
-    const body = await req.json();
+    const stream = req.body?.getReader();
+    if (!stream) return reply({}, 400);
+    let size = 0;
+    const chunks: Uint8Array[] = [];
+    while (true) {
+      const { done, value } = await stream.read();
+      if (done) break;
+      size += value.length;
+      if (size > 24000) {
+        await stream.cancel();
+        return reply({}, 413);
+      }
+      chunks.push(value);
+    }
+    let body;
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch {
+      return reply({}, 400);
+    }
+    if (
+      process.env.ADMIN_CLOUD === '1' &&
+      ![
+        'challenge',
+        'login',
+        'logout',
+        'overview',
+        'drivers',
+        'profile',
+      ].includes(body?.action)
+    )
+      return reply({}, 403);
+
     if (body?.action === 'logout') {
       if (token)
         await send('/identity/auth/logout', {}, token).catch(() => null);

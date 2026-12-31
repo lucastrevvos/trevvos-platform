@@ -1,4 +1,5 @@
 export default {
+  ...(process.env.ADMIN_STANDALONE === '1' ? { output: 'standalone' } : {}),
   poweredByHeader: false,
   async headers() {
     return [

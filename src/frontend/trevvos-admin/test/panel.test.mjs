@@ -66,19 +66,25 @@ test(
     const port = await listen(reserve);
     await new Promise((resolve) => reserve.close(resolve));
     const origin = 'http://127.0.0.1:' + port;
+    const standalone = process.env.ADMIN_STANDALONE === '1';
     const child = spawn(
       process.execPath,
-      [
-        'node_modules/next/dist/bin/next',
-        'start',
-        '-H',
-        '127.0.0.1',
-        '-p',
-        String(port),
-      ],
+      standalone
+        ? ['.next/standalone/server.js']
+        : [
+            'node_modules/next/dist/bin/next',
+            'start',
+            '-H',
+            '127.0.0.1',
+            '-p',
+            String(port),
+          ],
       {
         env: {
           ...process.env,
+          PORT: String(port),
+          HOSTNAME: '127.0.0.1',
+          ADMIN_CLOUD: '0',
           NEXT_TELEMETRY_DISABLED: '1',
           ADMIN_ORIGIN: origin,
           TREVVOS_API_ORIGIN: 'http://127.0.0.1:' + apiPort,
@@ -107,7 +113,15 @@ test(
         headers: { origin: site, 'content-type': 'application/json', cookie },
         body: JSON.stringify(body),
       });
+    assert.deepEqual(await (await fetch(origin + '/health')).json(), {
+      status: 'ok',
+    });
     const query = { action: 'overview' };
+    assert.equal(
+      (await post({ action: 'drivers', search: 'x'.repeat(25000) })).status,
+      413,
+    );
+
     assert.equal(
       (await post(query, '', 'https://example.invalid')).status,
       403,
@@ -162,5 +176,69 @@ test(
         assert.equal(item.credential === secret, true);
       else assert.equal(item.credential, undefined);
     }
+  },
+);
+
+test(
+  'cloud accepts only the configured HTTPS host and rejects finance before contacting Identity',
+  { timeout: 35000 },
+  async (t) => {
+    const server = createServer();
+    const port = await listen(server);
+    await new Promise((resolve) => server.close(resolve));
+    const origin = 'https://127.0.0.1:' + port;
+    const child = spawn(
+      process.execPath,
+      process.env.ADMIN_STANDALONE === '1'
+        ? ['.next/standalone/server.js']
+        : [
+            'node_modules/next/dist/bin/next',
+            'start',
+            '-H',
+            '127.0.0.1',
+            '-p',
+            String(port),
+          ],
+      {
+        env: {
+          ...process.env,
+          HOSTNAME: '127.0.0.1',
+          PORT: String(port),
+          NEXT_TELEMETRY_DISABLED: '1',
+          ADMIN_CLOUD: '1',
+          ADMIN_ORIGIN: origin,
+          TREVVOS_API_ORIGIN: 'https://example.invalid',
+          KMONE_ADMIN_BFF_SECRET: randomBytes(32).toString('hex'),
+        },
+        stdio: 'inherit',
+      },
+    );
+    t.after(() => child.kill());
+    const url = origin.replace('https:', 'http:');
+    for (let i = 0; i < 80; i++) {
+      if (child.exitCode !== null) throw Error('Next exited');
+      if (
+        await fetch(url + '/health')
+          .then((r) => r.ok)
+          .catch(() => false)
+      )
+        break;
+      await delay(200);
+    }
+    const post = (action, source = origin) =>
+      fetch(url + '/api/admin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: source },
+        body: JSON.stringify({ action }),
+      });
+    assert.equal((await post('finance')).status, 403);
+    assert.equal(
+      (await post('drivers', 'https://example.invalid')).status,
+      403,
+    );
+    const res = await post('drivers');
+    assert.equal(res.status, 401);
+    assert.match(res.headers.get('set-cookie'), /__Host-kmadmin=.*Secure/i);
+    assert.match(res.headers.get('cache-control'), /no-store/);
   },
 );

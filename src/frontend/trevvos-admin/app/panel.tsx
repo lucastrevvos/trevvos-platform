@@ -1,4 +1,5 @@
 'use client';
+import { Environment } from './environment';
 import { useEffect, useState } from 'react';
 import { request, message } from './http';
 type Driver = {
@@ -198,7 +199,7 @@ export default function Panel({ cities }: { cities: Record<string, string> }) {
       <header>
         <nav>
           <strong>
-            <i>K</i> KM One
+            <i>K</i> KM One <Environment />
           </strong>
           <button
             aria-current={tab === 'overview'}

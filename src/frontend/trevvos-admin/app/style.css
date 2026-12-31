@@ -223,3 +223,12 @@ p[role='alert'] {
     font-size: 26px;
   }
 }
+.stage {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 3px 9px;
+  background: #d1f8eb;
+  color: #10584c;
+  border-radius: 6px;
+}

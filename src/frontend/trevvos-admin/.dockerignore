@@ -1,0 +1,12 @@
+**
+!app/
+!app/**
+!test/
+!test/**
+!package.json
+!package-lock.json
+!tsconfig.json
+!next.config.mjs
+**/.env*
+**/*.pem
+**/*.key
