@@ -1,4 +1,5 @@
 'use client';
+import { Environment } from '../environment';
 import { useEffect, useRef, useState } from 'react';
 import { request, message } from '../http';
 export default function Login() {
@@ -69,7 +70,7 @@ export default function Login() {
   return (
     <main className="login">
       <article>
-        <b>KM One · Trevvos</b>
+        <b>KM One · Trevvos</b> <Environment />
         <h1>Área administrativa</h1>
         <p>Use a conta Google autorizada para acessar a operação.</p>
         <div ref={el} />
