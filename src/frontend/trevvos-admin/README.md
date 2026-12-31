@@ -93,3 +93,9 @@ Revogação impede a próxima consulta. Valores já entregues ficam visíveis po
 Validar Google real, rede privada, HTTPS e cookies, papel restrito, alertas de erro, auditoria, política de retenção e regras de suporte. Testar com duas contas, sem acessar motoristas reais. Validar a aplicação completa em CI. Em caso de incidente desligar as flags, revogar acessos e preservar o histórico. O rollback da migração recusa remover tabelas não vazias.
 
 O catálogo de municípios vem do ativo ibge-municipalities-v2026-12.tsv do KM One Android em 68c5998. Licença em app/cities-LICENSE.txt.
+
+### Inicialização em DEV com Git Bash
+
+Use a raiz do clone de trevvos-platform. O script scripts/kmone-admin-dev.sh é exclusivo do ambiente de desenvolvimento e do cliente Web de loopback. Ele compila em pasta temporária, guarda a credencial no Azure Container Apps e a passa ao processo Next. Use uma máquina pessoal, sem depuração de shell ou da CLI. A instalação inicial usa a CLI local para definir o segredo e pode deixar o argumento visível para ferramentas de inspeção de processos. Evite gravação de terminal ou execução em ambiente compartilhado. A credencial não deve ser copiada para o chat. A API precisa já estar publicada e a migração aplicada.
+
+Execute git fetch origin main e fixe ADMIN_REF com o SHA revisado. Execute git show "$ADMIN_REF:scripts/kmone-admin-dev.sh" | bash -s -- enroll "$OPERATOR_EMAIL" para cadastrar. Abra o login, aguarde a confirmação de identidade pendente e encerre o servidor. Confirme pelo Neon DEV a identidade Google vinculada à conta de operação. Só depois troque enroll e o e-mail por activate e o UUID confirmado. Para os próximos acessos use start. Não use o UUID de um motorista ou outro usuário. A ativação desliga o cadastramento e deixa o suporte financeiro desligado.
