@@ -1,0 +1,26 @@
+name: KM One Admin HTTPS
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/kmone-admin-azure-origin]
+permissions: {}
+jobs:
+  dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check DEV over public HTTPS without credentials
+        run: |
+          host=https://ca-trevvos-admin-br-dev.victorioussky-f1793df2.brazilsouth.azurecontainerapps.io
+          check() {
+            code=$(curl -sS -w '%{http_code}' -D hdr -o /dev/null --max-time 55 -H "Origin: $1" -H "Content-Type: application/json" -d "{\"action\":\"$2\"}" "$host/api/admin")
+            echo "$2 $code expected $3"
+            grep -Ei '^(content-type|cache-control|server|x-frame-options):' hdr || true
+            if [[ "$code" != "$3" ]]; then failed=1; fi
+          }
+          failed=0
+          check https://example.invalid drivers 403
+          check "$host" drivers 401
+          check "$host" finance 403
+          check "$host" challenge 200
+          exit "$failed"
