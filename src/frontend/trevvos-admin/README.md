@@ -27,6 +27,8 @@ SELECT has_table_privilege('kmone_dev_runtime','kmone_admin.audit','INSERT') AS 
 
 Espere verdadeiro, falso e falso. Confira também a leitura dos campos usados em identity.users, identity.sessions, drivers, collective_offers, driver_record_streams e driver_records. Não use o proprietário como usuário de execução.
 
+Configure KMONE_ADMIN_BFF_SECRET em ambos os servidores com o mesmo segredo aleatório de 32 bytes em hexadecimal minúsculo por ambiente. Gere no gerenciador de segredos. Nunca use NEXT_PUBLIC, argumentos de linha de comando, logs, repositório ou a chave JWT. Remova X-Trevvos-Admin dos logs do proxy e do APM. A rotação invalida os cookies existentes.
+
 No ambiente da API configure KMONE_ADMIN_USER_ID com o UUID de identity.users da conta do operador, KMONE_ADMIN_ENABLED=true e KMONE_ADMIN_SUPPORT_ENABLED=false. Reinicie a API de DEV. Para desligar todo o painel, desative KMONE_ADMIN_ENABLED e reinicie. O UUID do motorista é outro identificador.
 
 No segundo terminal crie .env.local em src/frontend/trevvos-admin. Use a origem exata do navegador, a porta efetiva da API e o mesmo cliente Web aceito pelo GOOGLE_CLIENT_ID da Identity. Registre a origem JavaScript do painel nesse cliente. Não use segredo OAuth no navegador.
@@ -42,8 +44,11 @@ cd src/frontend/trevvos-admin
 npm ci
 npm run check
 npm run build
+npm test
 npm run dev -- -p 3001
 ```
+
+O teste sobe o build Next com um provedor simulado em loopback e chaves descartáveis. Para usar a API de DEV inclua também KMONE_ADMIN_BFF_SECRET no ambiente local do servidor Next e execute npm run start:dev na pasta do backend já configurado.
 
 Abra http://127.0.0.1:3001 com o operador de teste. O servidor escuta em loopback por padrão. Para ambientes remotos, configure um host privado com proxy HTTPS, limite de corpo, proteção de rede, redirecionamentos desativados na API e limites de requisições. O login dura até 15 minutos sem renovação automática. Ao sair, a interface remove o cookie e tenta revogar a sessão. Uma falha de rede pode impedir a revogação no servidor.
 

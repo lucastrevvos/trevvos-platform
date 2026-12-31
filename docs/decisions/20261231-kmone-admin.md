@@ -10,7 +10,7 @@ O health pode passar mesmo quando a API não consegue gravar uma autorização. 
 
 Usar o monólito NestJS e consultas parametrizadas dos módulos responsáveis por cada domínio. A interface Next.js consome somente um intermediário da mesma origem. O servidor Next não recebe acesso ao banco. Sem novo SDK no Android ou duplicação da base no painel.
 
-A API valida o token, a conta administrativa configurada e a sessão ativa em cada pedido. Há um único operador nesta fase. Para uma equipe, migrar para permissões por função e escopo, sem compartilhar contas. A restrição por IP ou rede no proxy é defesa adicional. A rota da API também precisa de proteção pois pode ser chamada diretamente com uma sessão Trevvos do operador.
+A API valida o token, a conta administrativa configurada e a sessão ativa em cada pedido. Há um único operador nesta fase. Para uma equipe, migrar para permissões por função e escopo, sem compartilhar contas. A restrição por IP ou rede no proxy é defesa adicional. O servidor do painel envia uma credencial dedicada apenas à rota administrativa. A API recusa uma sessão comum do Android sem essa credencial. O painel protege o token com AES-GCM em cookie HttpOnly vinculado à origem. A chave de sessão é derivada do segredo interno. Para rotação, atualizar ambos os serviços e autenticar novamente.
 
 O painel mostra a cidade de trabalho atual, sem inferir onde uma oferta ocorreu. A lista expõe nome e e-mail para localizar a conta. Restringir o acesso ao operador designado. As métricas de ofertas contam recebimentos no servidor. O horário de gravação dos registros não comprova que o dispositivo está online.
 
