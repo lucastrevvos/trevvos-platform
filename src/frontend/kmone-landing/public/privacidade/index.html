@@ -43,12 +43,13 @@
     <main id="conteudo">
       <p class="eyebrow">Transparência e proteção de dados</p>
       <h1>Política de Privacidade do KM One</h1>
-      <p class="updated">Última atualização: 25 de dezembro de 2026</p>
+      <p class="updated">Última atualização: 30 de dezembro de 2026</p>
       <p class="intro">
         Esta Política de Privacidade descreve como o KM One, aplicativo da Trevvos para motoristas de aplicativo,
         acessa, utiliza, armazena e protege informações relacionadas ao uso do aplicativo e de seus canais de contato.
       </p>
 
+      <p><a href="#sincronizacao">Controlar a cópia dos registros</a> · <a href="#estatisticas-corridas">Entender as estatísticas de corridas</a></p>
       <p><a href="#excluir-conta">Excluir minha conta do KM One e meus dados</a></p>
 
       <section aria-labelledby="dados">
@@ -59,7 +60,7 @@
         <p>Para identificar a conta e manter sua sessão, a Trevvos recebe o identificador de usuário
           fornecido pelo Google e, quando disponíveis, seu nome de exibição e e-mail verificado.
           O município de atuação integra o perfil do motorista e pode ser alterado nas configurações.
-          Entrar com o Google não autoriza o envio das ofertas.</p>
+          O login não autoriza o envio de ofertas, a sincronização de registros nem o uso das corridas salvas em estatísticas.</p>
         <p>Quando você entra em contato
           com a Trevvos ou preenche voluntariamente um formulário disponível no site, podemos receber as informações
           que enviar, como nome, e-mail e número de WhatsApp.</p>
@@ -71,7 +72,7 @@
           <li><strong>Outras informações pessoais:</strong> dados eventualmente visíveis nas telas analisadas,
             inclusive quando aparecem junto das ofertas ou do contexto de uma corrida.</li>
           <li><strong>Registros operacionais:</strong> corridas e deslocamentos registrados, abastecimentos,
-            metas, parâmetros de análise, indicadores e informações de diagnóstico.</li>
+            despesas, metas, parâmetros de análise, indicadores e informações de diagnóstico.</li>
           <li><strong>Permissões opcionais:</strong> localização para recursos de deslocamento/rota e microfone
             para funções de voz, quando esses recursos são utilizados e autorizados no Android.</li>
         </ul>
@@ -116,10 +117,44 @@
           Ofertas com municípios conflitantes ficam apenas no aparelho. Este compartilhamento
           não envia endereços completos, imagens, texto bruto do OCR nem coordenadas de GPS.</p>
         <p>Ofertas elegíveis podem aguardar envio em uma fila criptografada no aparelho.
-          Você pode revogar o compartilhamento nas configurações. Isso interrompe novos envios
+          Na versão 1.0.21, use <strong>Configurações → Ofertas e município</strong> para alterar seu município ou revogar o compartilhamento. Isso interrompe novos envios
           e não apaga automaticamente os registros já recebidos. Para solicitar a exclusão de sua
           conta e dos dados associados, veja <a href="#excluir-conta">como solicitar a exclusão</a>.
           A decisão é independente das permissões do Android e da opção de estatísticas de uso.</p>
+        <h3 id="sincronizacao">Cópia opcional dos registros na conta a partir da versão 1.0.21</h3>
+        <p>Na introdução ou em <strong>Configurações → Sincronização</strong>, você decide se quer manter
+          uma cópia do seu histórico nos servidores da Trevvos. Se autorizar, o app enviará os registros
+          antigos e novos deste aparelho, inclusive alterações e exclusões. Você pode continuar a usar
+          os registros locais sem ativar a sincronização. A versão 1.0.21 ainda não permite restaurar
+          essa cópia em outro aparelho.</p>
+        <p>A cópia inclui corridas salvas, corridas particulares, deslocamentos, abastecimentos e despesas.
+          Conforme o tipo, enviamos datas, horários, valores, plataforma, forma de registro, distâncias,
+          tempos, litros e categoria. Para atualizar a cópia, usamos identificadores de registro e de
+          ativação vinculados à sua conta. A sincronização não envia notas, descrições livres, endereços,
+          coordenadas, imagens ou texto bruto da tela.</p>
+        <p>O envio ocorre automaticamente enquanto o app estiver em execução, inclusive em segundo plano.
+          Sem conexão, as alterações aguardam uma nova tentativa. Em caso de revogação ou exclusão
+          pendente, abra o app com internet e aguarde a confirmação antes de desinstalar.</p>
+        <ul>
+          <li><strong>Pausar sem apagar registros</strong> interrompe novos envios deste aparelho e preserva a cópia no servidor.
+            Ao retomar, o app envia as alterações acumuladas.</li>
+          <li><strong>Revogar sincronização deste aparelho</strong> encerra a participação desta ativação nas estatísticas de
+            corridas salvas e apaga do servidor a cópia correspondente.</li>
+          <li><strong>Excluir todas as cópias no servidor</strong> apaga os registros sincronizados na conta e
+            encerra as ativações já vinculadas. Os arquivos locais, o login e a escolha sobre ofertas permanecem.</li>
+        </ul>
+        <h3 id="estatisticas-corridas">Estatísticas opcionais de corridas salvas</h3>
+        <p>Em <strong>Configurações → Estatísticas de corridas</strong>, quem sincroniza registros pode autorizar separadamente a Trevvos a comparar valores de
+          novas corridas salvas da Uber e da 99 por mês, plataforma e município de atuação declarado.
+          Usamos o valor e a data da corrida, a plataforma e o município cadastrado, que pode diferir do
+          lugar da viagem. Não incluímos corridas anteriores à autorização, corridas particulares,
+          deslocamentos, abastecimentos ou despesas nesse indicador.</p>
+        <p>No fechamento mensal, para cada grupo de pelo menos 20 motoristas distintos, calculamos a média de cada motorista
+          e depois a mediana dessas médias, arredondada em reais. O resultado mensal não contém nomes
+          nem identificadores de contas. Pausar a sincronização mantém a escolha sobre estatísticas.
+          Você pode revogar somente as estatísticas na mesma tela. Após a confirmação, as corridas
+          dessa ativação ficam fora de novos fechamentos e sua cópia pessoal permanece. Os resultados
+          agrupados já consolidados permanecem. Essa escolha é independente das ofertas e do Firebase Analytics.</p>
         <h3>Registros locais e outros compartilhamentos</h3>
         <p>Registros de ofertas e da atividade, incluindo trechos de texto e endereços identificados,
           podem ficar armazenados nos arquivos locais do aplicativo. Alguns trechos também podem
@@ -165,6 +200,11 @@
           o aplicativo e seus dados. Para remover esses dados locais, é possível usar os recursos
           disponíveis no app e as opções de armazenamento do Android. Cópias de segurança e informações
           enviadas voluntariamente a terceiros podem seguir os prazos e políticas desses serviços.</p>
+        <p>Conservamos a cópia pessoal enquanto a sincronização estiver autorizada, inclusive em pausa,
+          até a exclusão dos registros ou da cópia, a revogação ou a exclusão da conta. Mantemos na conta
+          os dados de controle das ativações, como identificadores, versões e datas de autorização e
+          revogação, para impedir que envios antigos recriem cópias excluídas. Esses controles são removidos
+          com a exclusão do perfil de motorista.</p>
         <p>Ao revogar o Firebase Analytics, o aplicativo solicita a desativação da coleta, a retirada do
           consentimento de armazenamento Analytics, a limpeza dos dados Analytics locais e a redefinição
           do identificador da instância. Essa limpeza não remove os registros operacionais do KM One.</p>
@@ -179,7 +219,7 @@
 
       <section aria-labelledby="excluir-conta">
         <h2 id="excluir-conta">Excluir minha conta do KM One e meus dados</h2>
-        <p>Você pode solicitar a exclusão à Trevvos mesmo se já desinstalou o KM One.</p>
+        <p>Na versão 1.0.21, veja as instruções na tela de login ou em <strong>Configurações → Minha conta</strong>. Você também pode solicitar a exclusão por e-mail mesmo se já desinstalou o KM One.</p>
         <ol>
           <li>Use o e-mail da conta Google com que entrou no KM One.</li>
           <li>Escreva para <a href="mailto:contato@trevvos.com.br?subject=Excluir%20minha%20conta%20KM%20One&amp;body=Solicito%20a%20exclus%C3%A3o%20da%20minha%20conta%20KM%20One%20e%20dos%20dados%20associados.">contato@trevvos.com.br</a>
@@ -188,7 +228,7 @@
             Nunca envie senha, código de acesso ou dados de passageiros.</li>
         </ol>
         <p>Após verificar sua identidade, a Trevvos tratará o pedido de exclusão da conta do KM One,
-          do perfil de motorista, do município informado e das ofertas vinculadas à conta.
+          do perfil de motorista, do município informado, das ofertas, das cópias sincronizadas e dos controles de ativação vinculados à conta.
           A exclusão encerra o acesso ao KM One e preserva sua conta Google.</p>
         <p>Se algum registro precisar ser mantido por obrigação legal, a Trevvos informará quais dados,
           o motivo e o prazo aplicável na resposta ao pedido. Consulte também a
@@ -206,7 +246,7 @@
           Recusar o uso da Acessibilidade não impede o uso das funcionalidades do KM One que dispensam
           essa permissão.</p>
         <p>O aceite, a recusa e a revogação do Firebase Analytics podem ser gerenciados em
-          <strong>Configurações &gt; Privacidade</strong> no KM One. A opção
+          <strong>Configurações → Privacidade do app</strong> (na versão 1.0.20, <strong>Privacidade</strong>) no KM One. A opção
           <strong>“Quero contribuir com a melhoria do KM One, permitindo o envio de estatísticas de uso.”</strong>
           começa desmarcada e também está disponível na etapa de privacidade do onboarding.</p>
         <p>No onboarding, marcar a opção prepara sua escolha, que é salva ao concluir a etapa. Continuar
@@ -214,12 +254,12 @@
           Concluir o onboarding, por si só, ou autorizar Acessibilidade, microfone ou localização não
           autoriza Analytics: os consentimentos são independentes.</p>
         <p>Você pode aceitar posteriormente ou revogar a qualquer momento em
-          <strong>Configurações &gt; Privacidade</strong>, desmarcando a opção de estatísticas para revogar.
+          <strong>Configurações → Privacidade do app</strong> (na versão 1.0.20, <strong>Privacidade</strong>), desmarcando a opção de estatísticas para revogar.
           A recusa ou a revogação não interfere nas permissões, nos registros operacionais nem no uso
           normal do aplicativo. Eventos personalizados ocorridos sem aceite ou descartados após a
           revogação não são reenviados quando você autoriza a coleta depois.</p>
         <p>Se não for possível salvar ou aplicar a preferência, o aplicativo informa a falha e mantém
-          bloqueado seu envio personalizado naquela sessão. Tente novamente em Privacidade para
+          bloqueado seu envio personalizado naquela sessão. Tente novamente na mesma tela para
           confirmar a alteração; uma falha de gravação pode impedir que a nova escolha persista após
           reiniciar o aplicativo. Isso não impede o uso normal do KM One.</p>
       </section>

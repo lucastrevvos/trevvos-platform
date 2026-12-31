@@ -22,7 +22,9 @@ const questions = [
   ["O radar aceita ou recusa corridas?", "Você decide no aplicativo de corrida. Com sua permissão, o Serviço de Acessibilidade do Android permite ao KM One ler ofertas na tela. O reconhecimento de texto acontece no aparelho e pode falhar. Confira os dados no app de origem e só interaja com a tela em segurança."],
   ["Como o KM One identifica o município da oferta?", "Se embarque e destino indicarem a mesma cidade e estado, vale essa cidade. Se faltarem dados e não houver conflito, vale a cidade de trabalho que você informou. Ofertas com municípios conflitantes ficam no aparelho."],
   ["Quais dados das ofertas podem ser enviados?", "Se você autorizar, a Trevvos recebe dados vinculados à sua conta para gerar estatísticas por município. Eles incluem identificador da oferta, plataforma, horário, valor, município, origem dessa informação, dados da autorização e, quando disponíveis, tempos e distâncias. Esse envio não inclui imagens, texto bruto da tela, endereços completos nem coordenadas de GPS."],
-  ["Posso usar o radar sem compartilhar ofertas?", "Sim. Entrar com o Google e permitir a leitura de tela não autorizam o envio de ofertas. Você pode interromper o compartilhamento nas configurações. Isso impede novos envios e preserva os dados que já foram recebidos. As estatísticas de uso do app têm um controle separado."],
+  ["Meus registros ficam só no celular?", "A partir da versão 1.0.21, você pode autorizar uma cópia dos registros antigos e novos na sua conta Trevvos. Em Configurações → Sincronização, é possível pausar sem apagar a cópia. A versão 1.0.21 ainda não restaura o histórico em outro aparelho."],
+  ["Sincronizar meus registros já inclui minhas corridas nas estatísticas?", "Não. A comparação mensal por plataforma e município de atuação exige uma autorização separada e considera apenas novas corridas elegíveis. Em Configurações → Estatísticas de corridas, você pode sair da comparação e continuar sincronizando seus registros."],
+  ["Posso usar o radar sem compartilhar ofertas?", "Sim. Entrar com o Google e permitir a leitura de tela não autorizam o envio de ofertas. Na versão 1.0.21, você pode interromper o envio em Configurações → Ofertas e município. Isso impede novos envios e preserva os dados que já foram recebidos. As estatísticas de uso do app têm um controle separado."],
 ] as const;
 
 function Download() {
@@ -126,7 +128,7 @@ export function Home() {
           <ol className="km-steps">
             <li><h3>Entre com o Google</h3>A partir da versão 1.0.18, o login é obrigatório. Use a conta que pretende manter. O histórico local fica vinculado a ela neste aparelho.</li>
             <li><h3>Informe onde você trabalha</h3>Selecione seu estado e município de atuação para concluir o cadastro.</li>
-            <li><h3>Escolha se quer compartilhar ofertas</h3>A participação é opcional. Se autorizar, novas ofertas elegíveis serão enviadas automaticamente à Trevvos, inclusive em segundo plano quando o Android permitir. Você pode usar o radar sem participar.</li>
+            <li><h3>Escolha o que enviar</h3>Na versão 1.0.21, você pode guardar uma cópia do histórico na conta e decidir separadamente se quer compartilhar novas ofertas. Os envios autorizados podem ocorrer em segundo plano. Você pode usar o radar sem participar.</li>
           </ol>
         </div>
       </section>
@@ -136,7 +138,7 @@ export function Home() {
         <div>
           {questions.map(([q, answer]) => <details key={q}><summary>{q}<Plus aria-hidden="true"/></summary><p>{answer}</p></details>)}
           <details><summary>Como solicito a exclusão da minha conta?<Plus aria-hidden="true"/></summary>
-            <p>Você pode fazer o pedido mesmo sem o aplicativo instalado. A partir da versão 1.0.20, as instruções também ficam no login e em Privacidade.
+            <p>Você pode fazer o pedido mesmo sem o aplicativo instalado. Veja as instruções no login ou em Configurações → Minha conta na versão 1.0.21. Na 1.0.20, procure Privacidade.
               <a href="/privacidade/#excluir-conta">Como excluir a conta e os dados associados</a></p>
           </details>
         </div>
