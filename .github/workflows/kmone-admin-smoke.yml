@@ -23,4 +23,6 @@ jobs:
           check "$host" drivers 401
           check "$host" finance 403
           check "$host" challenge 200
+          curl -sS --max-time 50 -w "Identity status %{http_code}\n" -o /dev/null -H "Content-Type: application/json" -d "{}" "https://ca-trevvos-api-br-dev.victorioussky-f1793df2.brazilsouth.azurecontainerapps.io/identity/auth/challenge"
+          check "$host" challenge 200
           exit "$failed"
