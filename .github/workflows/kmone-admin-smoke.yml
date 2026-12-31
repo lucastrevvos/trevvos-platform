@@ -23,6 +23,12 @@ jobs:
           check "$host" drivers 401
           check "$host" finance 403
           check "$host" challenge 200
-          curl -sS --max-time 50 -w "Identity status %{http_code}\n" -o /dev/null -H "Content-Type: application/json" -d "{}" "https://ca-trevvos-api-br-dev.victorioussky-f1793df2.brazilsouth.azurecontainerapps.io/identity/auth/challenge"
+          curl -sS --max-time 50 -w "Identity status %{http_code}\n" -o response -D apiheaders -H "Content-Type: application/json" -d "{}" "https://ca-trevvos-api-br-dev.victorioussky-f1793df2.brazilsouth.azurecontainerapps.io/identity/auth/challenge"
           check "$host" challenge 200
+          grep -Ei "^(content-type|server|x-powered-by|x-ratelimit-limit):" apiheaders || true
+          if grep -q '403' apiheaders; then
+            grep -Eio "forbidden|IP Forbidden|Access denied|not allowed|[a-zA-Z ]{1,25} blocked|container app|public network|unauthorized|permission denied|disabled|<title>[^<]{1,80}" response | head -5 || true
+            jq -r '.message // "" | select(test("^[A-Za-z ._-]{1,70}$"))' response 2>/dev/null || true
+          fi
+          curl -sS -o /dev/null -w "Health status %{http_code}\n" "${host/-admin-/-api-}/health"
           exit "$failed"
