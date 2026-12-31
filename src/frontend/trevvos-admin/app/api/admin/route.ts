@@ -70,7 +70,9 @@ export async function POST(req: NextRequest) {
       signal: AbortSignal.timeout(18000),
       headers: {
         'Content-Type': 'application/json',
-        ...(path === '/admin/kmone/query' ? { 'X-Trevvos-Admin': secret } : {}),
+        ...(path.startsWith('/admin/kmone/')
+          ? { 'X-Trevvos-Admin': secret }
+          : {}),
         ...(access ? { Authorization: 'Bearer ' + access } : {}),
       },
       body: JSON.stringify(body),
@@ -117,11 +119,17 @@ export async function POST(req: NextRequest) {
       } catch {
         return reply({}, 400);
       }
-      const response = await send('/identity/auth/google', {
+      const response = await send('/admin/kmone/login', {
         idToken: body.idToken,
       });
       if (!response.ok) return reply({}, response.status);
-      const { accessToken } = await response.json();
+      const { accessToken, pending } = await response.json();
+      if (pending === true) {
+        const res = reply({ pending: true }, 202);
+        res.cookies.set(cookie, '', { ...options, maxAge: 0 });
+        res.cookies.set(cookie + '-nonce', '', { ...options, maxAge: 0 });
+        return res;
+      }
       if (!accessToken) return reply({}, 502);
       const probe = await send(
         '/admin/kmone/query',

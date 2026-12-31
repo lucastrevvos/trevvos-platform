@@ -20,6 +20,7 @@ test(
     const token = randomBytes(32).toString('hex');
     let loggedOut = false,
       expired = false,
+      pending = true,
       denied = false;
     const requests = [];
     const api = createServer(async (req, res) => {
@@ -38,7 +39,9 @@ test(
         res.end(JSON.stringify(payload));
       };
       if (path === '/identity/auth/challenge') return send(200, { nonce });
-      if (path === '/identity/auth/google')
+      if (path === '/admin/kmone/login' && pending)
+        return send(200, { pending: true });
+      if (path === '/admin/kmone/login')
         return send(200, {
           accessToken: token,
           refreshToken: 'private-refresh',
@@ -121,6 +124,11 @@ test(
     });
     assert.equal((await post(login('wrong'), nonceCookie)).status, 401);
     assert.equal(requests.length, 1);
+    const enrolled = await post(login(nonce), nonceCookie);
+    assert.equal(enrolled.status, 202);
+    assert.deepEqual(await enrolled.json(), { pending: true });
+    assert.match(enrolled.headers.getSetCookie()[0], /Max-Age=0/i);
+    pending = false;
     const auth = await post(login(nonce), nonceCookie);
     assert.equal(auth.status, 200);
     const cookies = auth.headers.getSetCookie();
@@ -150,7 +158,9 @@ test(
       if (item.path === '/admin/kmone/query') {
         assert.equal(item.credential === secret, true);
         assert.equal(item.bearer === 'Bearer ' + token, true);
-      } else assert.equal(item.credential, undefined);
+      } else if (item.path === '/admin/kmone/login')
+        assert.equal(item.credential === secret, true);
+      else assert.equal(item.credential, undefined);
     }
   },
 );

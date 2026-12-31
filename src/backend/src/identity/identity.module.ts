@@ -71,6 +71,6 @@ import { ThrottlerModule } from '@nestjs/throttler';
       useClass: PostgresSessionRepository,
     },
   ],
-  exports: [AuthenticationGuard, AccessTokenService],
+  exports: [AuthenticationGuard, AccessTokenService, IdentityService],
 })
 export class IdentityModule {}
