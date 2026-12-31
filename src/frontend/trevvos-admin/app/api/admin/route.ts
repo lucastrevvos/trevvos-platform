@@ -1,0 +1,115 @@
+import { NextRequest, NextResponse } from 'next/server';
+const headers = { 'Cache-Control': 'private, no-store' };
+const reply = (data: unknown, status = 200) =>
+  NextResponse.json(data, { headers, status });
+export async function POST(req: NextRequest) {
+  const origin = process.env.ADMIN_ORIGIN;
+  const api = process.env.TREVVOS_API_ORIGIN;
+  if (
+    !api ||
+    !origin ||
+    !/^https:\/\/[a-z0-9.-]+(:\d+)?$|^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(
+      api,
+    )
+  )
+    return reply({}, 503);
+  if (
+    req.headers.get('origin') !== origin ||
+    req.headers.get('content-type') !== 'application/json'
+  )
+    return reply({}, 403);
+  if (Number(req.headers.get('content-length')) > 24000) return reply({}, 413);
+  const secure = origin.startsWith('https://');
+  if (!secure && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
+    return reply({}, 503);
+  const cookie = secure ? '__Host-kmadmin' : 'kmadmin';
+  const options = {
+    httpOnly: true,
+    sameSite: 'strict' as const,
+    secure,
+    path: '/',
+  };
+  const token = req.cookies.get(cookie)?.value;
+  const send = (path: string, body: unknown, access?: string) =>
+    fetch(api + path, {
+      method: 'POST',
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(18000),
+      headers: {
+        'Content-Type': 'application/json',
+        ...(access ? { Authorization: 'Bearer ' + access } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  const clear = (status: number) => {
+    const res = reply({}, status);
+    res.cookies.set(cookie, '', { ...options, maxAge: 0 });
+    return res;
+  };
+  try {
+    const body = await req.json();
+    if (body?.action === 'logout') {
+      if (token)
+        await send('/identity/auth/logout', {}, token).catch(() => null);
+      return clear(200);
+    }
+    if (body?.action === 'challenge') {
+      const clientId = process.env.ADMIN_GOOGLE_CLIENT_ID;
+      if (!clientId) return reply({}, 503);
+      const response = await send('/identity/auth/challenge', {});
+      if (!response.ok) return reply({}, response.status);
+      const { nonce } = await response.json();
+      if (typeof nonce !== 'string' || !nonce) return reply({}, 502);
+      const res = reply({ clientId, nonce });
+      res.cookies.set(cookie + '-nonce', nonce, { ...options, maxAge: 300 });
+      return res;
+    }
+    if (body?.action === 'login') {
+      const nonce = req.cookies.get(cookie + '-nonce')?.value;
+      if (
+        !nonce ||
+        typeof body.idToken !== 'string' ||
+        body.idToken.length > 16384
+      )
+        return reply({}, 400);
+      // Browser binding only. Trevvos Identity verifies Google's signature and consumes the nonce.
+      try {
+        if (
+          JSON.parse(
+            Buffer.from(body.idToken.split('.')[1], 'base64url').toString(),
+          ).nonce !== nonce
+        )
+          return reply({}, 401);
+      } catch {
+        return reply({}, 400);
+      }
+      const response = await send('/identity/auth/google', {
+        idToken: body.idToken,
+      });
+      if (!response.ok) return reply({}, response.status);
+      const { accessToken } = await response.json();
+      if (!accessToken) return reply({}, 502);
+      const probe = await send(
+        '/admin/kmone/query',
+        { action: 'overview' },
+        accessToken,
+      );
+      if (!probe.ok) {
+        await send('/identity/auth/logout', {}, accessToken).catch(() => null);
+        return clear(probe.status);
+      }
+      const res = reply({});
+      res.cookies.set(cookie, accessToken, { ...options, maxAge: 900 });
+      res.cookies.set(cookie + '-nonce', '', { ...options, maxAge: 0 });
+      return res;
+    }
+    if (!token) return reply({}, 401);
+    const result = await send('/admin/kmone/query', body, token);
+    if (result.status === 401) return clear(401);
+    if (!result.ok) return reply({}, result.status);
+    return reply(await result.json());
+  } catch {
+    return reply({}, 502);
+  }
+}
