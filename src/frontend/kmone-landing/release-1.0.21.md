@@ -1,27 +1,33 @@
-# KM One 1.0.21 · Revisão para teste interno
+# KM One 1.0.21 · Segurança dos dados e lançamento
 
-## Evidências e limites
+## Evidência de teste interno
 
-O teste em DEV terminou com 8 registros somando R$ 310,00 em movimentações, revisão 4, pausa desligada e nenhuma corrida elegível após revogar estatísticas. Essa soma inclui despesas. O resultado não demonstra lucro, restauração em outro aparelho ou aprovação de produção.
+A versão 21 instalada pela faixa interna preservou o histórico local. Após a correção das permissões da API, a sincronização trouxe os sete registros anteriores da conta de teste. Nenhum ficou elegível para estatísticas. Uma nova corrida elevou a contagem para oito, com uma elegível. Esse teste confirma uma sessão autenticada, sem demonstrar novo login após logout. Não há restauração entre aparelhos.
 
-## Conferência da Play Console
+## Revisão da declaração no Play Console
 
-Revisar o formulário em conjunto com todas as versões distribuídas, dados de autenticação, ofertas, permissões e SDKs. Este roteiro cobre a mudança do fluxo de registros. As classificações abaixo são propostas para conferência com o formulário vigente.
+As respostas abaixo descrevem os fluxos da versão 21. Compare a declaração atual com todas as versões distribuídas e SDKs antes de enviar o formulário.
 
-- Verificar Outras informações financeiras para valores de corridas, receitas e despesas e Histórico de compras para pagamentos de abastecimentos e outras compras registradas. Não há cartão ou dados bancários no lote de registros.
-- Conferir atividade no app e outros conteúdos gerados pelo usuário, identificadores, vínculo à conta e município declarado. A sincronização de registros não envia coordenadas, endereços, notas, descrições ou imagens.
-- A cópia sai do aparelho e persiste no servidor. É opcional e atende à funcionalidade do app. A participação em estatísticas é opcional e tem finalidade analítica separada. O login e o município de trabalho seguem obrigatórios. Avaliar compartilhamento e fornecedores separadamente.
-- Verificar divulgação antes da autorização, envio em segundo plano, criptografia em trânsito, procedimentos de retenção e exclusão na conta e fora do app. Não prometer restauração ou anonimização garantida.
-- Referências oficiais em https://support.google.com/googleplay/android-developer/answer/10787469?hl=pt-BR e https://support.google.com/googleplay/android-developer/answer/13327111?hl=pt-BR
+| Tipo a revisar | Motivo | Tratamento proposto |
+| --- | --- | --- |
+| Outras informações financeiras | Valores recebidos em corridas e movimentações financeiras | Coletados, opcionais, armazenados. Funcionalidade do app para sincronização. Conferir também a finalidade das comparações de valores autorizadas separadamente. |
+| Histórico de compras | Abastecimentos e despesas que representam compras ou transações realizadas pelo usuário | Coletado, opcional, armazenado. Funcionalidade do app. Esses registros não entram na comparação de corridas. |
+| Outros conteúdos gerados pelo usuário | Lançamentos manuais, categorias e métricas de deslocamentos | Revisar a cobertura dos campos estruturados que não caibam nos tipos mais específicos. Não são enviados texto livre ou notas nesse fluxo. |
+| Nome, e-mail e IDs de usuário | Identidade Google e conta Trevvos | Manter cobertura de autenticação e gerenciamento da conta. A opção de sincronização não torna o login opcional. |
+| Município e localização aproximada | Município de trabalho obrigatório no perfil e município da oferta quando identificado | Distinguir área de trabalho declarada de localização física. Conferir também dados derivados de IP pelos SDKs. Não há GPS no lote de registros. |
+| Interações no app e identificadores do dispositivo ou outros IDs | Firebase Analytics, controles por instalação e eventos de uso | Revisar os dados efetivamente tratados pelos SDKs, inclusive com Analytics desativado. O uso analítico do aplicativo tem controle separado. |
 
-## Ordem de implantação proposta
+O lote de registros é vinculado à conta, persiste e não contém cartão, senha bancária ou conta bancária. A transmissão à própria Trevvos é coleta. Verificar separadamente se ocorre compartilhamento com terceiros, considerando contratos, finalidade dos provedores e configurações do Firebase. Confirmar criptografia em trânsito em todos os fluxos. A categoria Análise na Play trata de uso e desempenho do app. Não enquadrar automaticamente pesquisa de preços de mercado nessa categoria.
 
-1. Em DEV, confirmar exclusão entre duas instalações com conta descartável e preservação de outra conta. Verificar revogação pendente sem rede. Revisar retenção, tratamento de cópias de segurança e risco de identificação antes do primeiro fechamento mensal. Manter a função de fechamento sem execução.
-2. Conferir a política e as perguntas frequentes com o aplicativo. Atualizar a data de publicação e conferir os atalhos de exclusão. Publicar apenas após aprovação. Revisar o formulário da Play antes de distribuir o pacote.
-3. Com autorização para PROD, registrar a imagem atual, o estado do banco, a capacidade de recuperação e as dependências da API completa, incluindo Commerce. Conferir migrations pendentes no destino. Para registros, respeitar a ordem 20261230150000 e 20261230183000. Verificar privilégios da role usada pela API. Não executar migrations alheias automaticamente.
-4. Validar a imagem aprovada, a rota de saúde, o retorno 401 sem sessão e o fluxo autenticado com conta de teste. Em caso de falha, suspender a distribuição e preservar os dados e as decisões de pausa e revogação. Não desfazer o esquema com dados ativos.
-5. Conferir disponibilidade do código 21 na Play, OAuth de produção e certificado de assinatura da Play. Gerar AAB de release assinado. Usar a faixa interna para testar atualização da versão 20 sem desinstalar, login Google, manutenção do histórico, ausência de consentimentos automáticos e sincronização autenticada. Só então decidir a liberação pública.
+## Antes da liberação pública
 
-## Sugestão de notas da versão
+1. Conferir a política publicada em https://kmone.trevvos.com.br/privacidade/ e o pedido externo em https://kmone.trevvos.com.br/privacidade/#excluir-conta em navegador sem sessão. Validar o endereço de contato e o procedimento de exclusão, inclusive cópias de segurança e retenção.
+2. Conferir no app o caminho Configurações → Minha conta. Revisar consentimento, política, exclusão e a declaração do Play Console antes da distribuição. Evitar revogar ou apagar cópias de usuários reais para testes.
+3. Validar um login novo em conta de teste e a continuidade do fluxo de ofertas. Verificar em DEV com contas descartáveis a exclusão com duas instalações, o isolamento entre contas e a revogação pendente sem rede.
+4. Em futuras migrações, testar com o papel de execução da API. Ele precisa consultar, inserir e atualizar ativações, além de consultar, inserir, atualizar e excluir registros. Manter os fechamentos mensais separados. Não executar o fechamento até a revisão de retenção e risco de identificação.
 
-Agora você pode sincronizar os registros na sua conta e pausar os envios sem apagar a cópia. Em Sincronização e privacidade, escolha separadamente se deseja contribuir com estatísticas de corridas salvas.
+## Referências
+
+- [Segurança dos dados](https://support.google.com/googleplay/android-developer/answer/10787469?hl=pt-BR)
+- [Exclusão de contas](https://support.google.com/googleplay/android-developer/answer/13327111?hl=pt-BR)
+- [Divulgação dos SDKs Firebase](https://firebase.google.com/docs/android/play-data-disclosure?hl=pt-br)

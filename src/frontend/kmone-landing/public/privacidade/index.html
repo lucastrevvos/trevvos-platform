@@ -117,12 +117,12 @@
           Ofertas com municípios conflitantes ficam apenas no aparelho. Este compartilhamento
           não envia endereços completos, imagens, texto bruto do OCR nem coordenadas de GPS.</p>
         <p>Ofertas elegíveis podem aguardar envio em uma fila criptografada no aparelho.
-          Você pode revogar o compartilhamento nas configurações. Isso interrompe novos envios
+          Na versão 1.0.21, use <strong>Configurações → Ofertas e município</strong> para alterar seu município ou revogar o compartilhamento. Isso interrompe novos envios
           e não apaga automaticamente os registros já recebidos. Para solicitar a exclusão de sua
           conta e dos dados associados, veja <a href="#excluir-conta">como solicitar a exclusão</a>.
           A decisão é independente das permissões do Android e da opção de estatísticas de uso.</p>
         <h3 id="sincronizacao">Cópia opcional dos registros na conta a partir da versão 1.0.21</h3>
-        <p>Em <strong>Configurações → Sincronização e privacidade</strong>, você decide se quer manter
+        <p>Na introdução ou em <strong>Configurações → Sincronização</strong>, você decide se quer manter
           uma cópia do seu histórico nos servidores da Trevvos. Se autorizar, o app enviará os registros
           antigos e novos deste aparelho, inclusive alterações e exclusões. Você pode continuar a usar
           os registros locais sem ativar a sincronização. A versão 1.0.21 ainda não permite restaurar
@@ -136,20 +136,20 @@
           Sem conexão, as alterações aguardam uma nova tentativa. Em caso de revogação ou exclusão
           pendente, abra o app com internet e aguarde a confirmação antes de desinstalar.</p>
         <ul>
-          <li><strong>Pausar</strong> interrompe novos envios deste aparelho e preserva a cópia no servidor.
+          <li><strong>Pausar sem apagar registros</strong> interrompe novos envios deste aparelho e preserva a cópia no servidor.
             Ao retomar, o app envia as alterações acumuladas.</li>
-          <li><strong>Revogar a sincronização</strong> encerra a participação desta ativação nas estatísticas de
+          <li><strong>Revogar sincronização deste aparelho</strong> encerra a participação desta ativação nas estatísticas de
             corridas salvas e apaga do servidor a cópia correspondente.</li>
           <li><strong>Excluir todas as cópias no servidor</strong> apaga os registros sincronizados na conta e
             encerra as ativações já vinculadas. Os arquivos locais, o login e a escolha sobre ofertas permanecem.</li>
         </ul>
         <h3 id="estatisticas-corridas">Estatísticas opcionais de corridas salvas</h3>
-        <p>Se você sincroniza registros, pode autorizar separadamente a Trevvos a comparar valores de
+        <p>Em <strong>Configurações → Estatísticas de corridas</strong>, quem sincroniza registros pode autorizar separadamente a Trevvos a comparar valores de
           novas corridas salvas da Uber e da 99 por mês, plataforma e município de atuação declarado.
           Usamos o valor e a data da corrida, a plataforma e o município cadastrado, que pode diferir do
           lugar da viagem. Não incluímos corridas anteriores à autorização, corridas particulares,
           deslocamentos, abastecimentos ou despesas nesse indicador.</p>
-        <p>Para cada grupo de pelo menos 20 motoristas distintos, calculamos a média de cada motorista
+        <p>No fechamento mensal, para cada grupo de pelo menos 20 motoristas distintos, calculamos a média de cada motorista
           e depois a mediana dessas médias, arredondada em reais. O resultado mensal não contém nomes
           nem identificadores de contas. Pausar a sincronização mantém a escolha sobre estatísticas.
           Você pode revogar somente as estatísticas na mesma tela. Após a confirmação, as corridas
@@ -219,7 +219,7 @@
 
       <section aria-labelledby="excluir-conta">
         <h2 id="excluir-conta">Excluir minha conta do KM One e meus dados</h2>
-        <p>Você pode solicitar a exclusão à Trevvos mesmo se já desinstalou o KM One.</p>
+        <p>Na versão 1.0.21, veja as instruções na tela de login ou em <strong>Configurações → Minha conta</strong>. Você também pode solicitar a exclusão por e-mail mesmo se já desinstalou o KM One.</p>
         <ol>
           <li>Use o e-mail da conta Google com que entrou no KM One.</li>
           <li>Escreva para <a href="mailto:contato@trevvos.com.br?subject=Excluir%20minha%20conta%20KM%20One&amp;body=Solicito%20a%20exclus%C3%A3o%20da%20minha%20conta%20KM%20One%20e%20dos%20dados%20associados.">contato@trevvos.com.br</a>
@@ -246,7 +246,7 @@
           Recusar o uso da Acessibilidade não impede o uso das funcionalidades do KM One que dispensam
           essa permissão.</p>
         <p>O aceite, a recusa e a revogação do Firebase Analytics podem ser gerenciados em
-          <strong>Configurações &gt; Privacidade</strong> no KM One. A opção
+          <strong>Configurações → Privacidade do app</strong> (na versão 1.0.20, <strong>Privacidade</strong>) no KM One. A opção
           <strong>“Quero contribuir com a melhoria do KM One, permitindo o envio de estatísticas de uso.”</strong>
           começa desmarcada e também está disponível na etapa de privacidade do onboarding.</p>
         <p>No onboarding, marcar a opção prepara sua escolha, que é salva ao concluir a etapa. Continuar
@@ -254,12 +254,12 @@
           Concluir o onboarding, por si só, ou autorizar Acessibilidade, microfone ou localização não
           autoriza Analytics: os consentimentos são independentes.</p>
         <p>Você pode aceitar posteriormente ou revogar a qualquer momento em
-          <strong>Configurações &gt; Privacidade</strong>, desmarcando a opção de estatísticas para revogar.
+          <strong>Configurações → Privacidade do app</strong> (na versão 1.0.20, <strong>Privacidade</strong>), desmarcando a opção de estatísticas para revogar.
           A recusa ou a revogação não interfere nas permissões, nos registros operacionais nem no uso
           normal do aplicativo. Eventos personalizados ocorridos sem aceite ou descartados após a
           revogação não são reenviados quando você autoriza a coleta depois.</p>
         <p>Se não for possível salvar ou aplicar a preferência, o aplicativo informa a falha e mantém
-          bloqueado seu envio personalizado naquela sessão. Tente novamente em Privacidade para
+          bloqueado seu envio personalizado naquela sessão. Tente novamente na mesma tela para
           confirmar a alteração; uma falha de gravação pode impedir que a nova escolha persista após
           reiniciar o aplicativo. Isso não impede o uso normal do KM One.</p>
       </section>
