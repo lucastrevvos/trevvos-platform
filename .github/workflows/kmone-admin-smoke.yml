@@ -1,34 +1,35 @@
 name: KM One Admin HTTPS
 on:
   workflow_dispatch:
-  push:
-    branches: [fix/kmone-admin-azure-origin]
+    inputs:
+      stage:
+        type: choice
+        options: [dev, prod]
+        description: Environment to check
+        required: true
 permissions: {}
 jobs:
-  dev:
+  https:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
     steps:
-      - name: Check DEV over public HTTPS without credentials
+      - name: Verify public HTTPS, session boundaries and login availability
+        env:
+          STAGE: ${{ inputs.stage }}
         run: |
-          host=https://ca-trevvos-admin-br-dev.victorioussky-f1793df2.brazilsouth.azurecontainerapps.io
+          case "$STAGE" in
+            dev) host=https://ca-trevvos-admin-br-dev.victorioussky-f1793df2.brazilsouth.azurecontainerapps.io ;;
+            prod) host=https://admin.trevvos.com.br ;;
+            *) exit 2 ;;
+          esac
+          curl --retry 2 --max-time 45 -fsS "$host/health" | jq -e '.status == "ok"' >/dev/null
           check() {
-            code=$(curl -sS -w '%{http_code}' -D hdr -o /dev/null --max-time 55 -H "Origin: $1" -H "Content-Type: application/json" -d "{\"action\":\"$2\"}" "$host/api/admin")
+            code=$(curl -sS -w '%{http_code}' -o /dev/null --max-time 55 -H "Origin: $1" -H "Content-Type: application/json" -d "{\"action\":\"$2\"}" "$host/api/admin")
             echo "$2 $code expected $3"
-            grep -Ei '^(content-type|cache-control|server|x-frame-options):' hdr || true
-            if [[ "$code" != "$3" ]]; then failed=1; fi
+            [[ "$code" == "$3" ]]
           }
-          failed=0
           check https://example.invalid drivers 403
           check "$host" drivers 401
           check "$host" finance 403
           check "$host" challenge 200
-          curl -sS --max-time 50 -w "Identity status %{http_code}\n" -o response -D apiheaders -H "Content-Type: application/json" -d "{}" "https://ca-trevvos-api-br-dev.victorioussky-f1793df2.brazilsouth.azurecontainerapps.io/identity/auth/challenge"
-          check "$host" challenge 200
-          grep -Ei "^(content-type|server|x-powered-by|x-ratelimit-limit):" apiheaders || true
-          if grep -q '403' apiheaders; then
-            grep -Eio "forbidden|IP Forbidden|Access denied|not allowed|[a-zA-Z ]{1,25} blocked|container app|public network|unauthorized|permission denied|disabled|<title>[^<]{1,80}" response | head -5 || true
-            jq -r '.message // "" | select(test("^[A-Za-z ._-]{1,70}$"))' response 2>/dev/null || true
-          fi
-          curl -sS -o /dev/null -w "Health status %{http_code}\n" "${host/-admin-/-api-}/health"
-          exit "$failed"
