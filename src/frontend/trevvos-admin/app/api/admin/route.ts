@@ -1,8 +1,16 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+  createHmac,
+} from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 const headers = { 'Cache-Control': 'private, no-store' };
 const reply = (data: unknown, status = 200) =>
   NextResponse.json(data, { headers, status });
 export async function POST(req: NextRequest) {
+  const secret = process.env.KMONE_ADMIN_BFF_SECRET;
+  if (!secret || !/^[a-f0-9]{64}$/.test(secret)) return reply({}, 503);
   const origin = process.env.ADMIN_ORIGIN;
   const api = process.env.TREVVOS_API_ORIGIN;
   if (
@@ -29,7 +37,31 @@ export async function POST(req: NextRequest) {
     secure,
     path: '/',
   };
-  const token = req.cookies.get(cookie)?.value;
+  // Only sessions issued through this panel can be forwarded with its credential.
+  const key = createHmac('sha256', Buffer.from(secret, 'hex'))
+    .update('kmone-admin-v1:' + origin)
+    .digest();
+  const seal = (value: string) => {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const data = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64url');
+  };
+  const unseal = (value?: string) => {
+    if (!value) return;
+    try {
+      const buf = Buffer.from(value, 'base64url');
+      const cipher = createDecipheriv('aes-256-gcm', key, buf.subarray(0, 12));
+      cipher.setAuthTag(buf.subarray(12, 28));
+      return Buffer.concat([
+        cipher.update(buf.subarray(28)),
+        cipher.final(),
+      ]).toString('utf8');
+    } catch {
+      return;
+    }
+  };
+  const token = unseal(req.cookies.get(cookie)?.value);
   const send = (path: string, body: unknown, access?: string) =>
     fetch(api + path, {
       method: 'POST',
@@ -38,6 +70,7 @@ export async function POST(req: NextRequest) {
       signal: AbortSignal.timeout(18000),
       headers: {
         'Content-Type': 'application/json',
+        ...(path === '/admin/kmone/query' ? { 'X-Trevvos-Admin': secret } : {}),
         ...(access ? { Authorization: 'Bearer ' + access } : {}),
       },
       body: JSON.stringify(body),
@@ -100,11 +133,11 @@ export async function POST(req: NextRequest) {
         return clear(probe.status);
       }
       const res = reply({});
-      res.cookies.set(cookie, accessToken, { ...options, maxAge: 900 });
+      res.cookies.set(cookie, seal(accessToken), { ...options, maxAge: 900 });
       res.cookies.set(cookie + '-nonce', '', { ...options, maxAge: 0 });
       return res;
     }
-    if (!token) return reply({}, 401);
+    if (!token) return clear(401);
     const result = await send('/admin/kmone/query', body, token);
     if (result.status === 401) return clear(401);
     if (!result.ok) return reply({}, result.status);
