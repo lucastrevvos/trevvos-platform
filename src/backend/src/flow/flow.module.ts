@@ -4,6 +4,7 @@ import { ThrottlerModule } from "@nestjs/throttler";
 import { DatabaseModule } from "../database/database.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { FlowDeletionPageController } from "./flow-deletion-page.controller.js";
+import { FlowInvitePageController } from "./flow-invite-page.controller.js";
 import { FlowController } from "./flow.controller.js";
 import { FlowSessionGuard } from "./flow-session.guard.js";
 import { FlowService } from "./flow.service.js";
@@ -16,7 +17,7 @@ import { FlowAiService } from "./flow-ai.service.js";
     IdentityModule,
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 3 }]),
   ],
-  controllers: [FlowController, FlowAiController, FlowDeletionPageController],
+  controllers: [FlowController, FlowAiController, FlowDeletionPageController, FlowInvitePageController],
   providers: [FlowService, FlowAiService, FlowSessionGuard],
 })
 export class FlowModule {}

@@ -12,6 +12,7 @@ import {
   FLOW_SESSION_SQL,
   type FlowSessionRow,
 } from "./flow-session-state.js";
+import { flowInviteWebLink } from "./flow-invite-page.js";
 import { DatabaseService } from "../database/database.service.js";
 import type {
   CreateInviteDto,
@@ -339,7 +340,7 @@ export class FlowService {
           ],
         )
       ).rows[0];
-      const webLink = "https://trevvos.com.br/invite/" + token;
+      const webLink = flowInviteWebLink(token, process.env.FLOW_PUBLIC_ORIGIN);
       return {
         ...row,
         webLink,
