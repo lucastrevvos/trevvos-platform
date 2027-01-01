@@ -1,0 +1,17 @@
+# FLOW-003 — Exclusão da conta de produto
+Status: proposto, issue #51; depende dos PRs FLOW-001 #48 e FLOW-002 #50. Não publicar em nenhum ambiente sem autorização humana explícita.
+
+## Decisão
+O usuário autenticado pode excluir a sua conta **Flow**, não a identidade central ou contas de KM One/Commerce. A operação POST /v1/todo/account/delete exige confirmação explícita DELETE_FLOW_ACCOUNT e não recebe userId. O servidor determina o titular pelo token e sessão. Uma transação exclusiva por ID de identidade apaga as listas de propriedade do titular (inclusive itens, participações e convites), os convites criados por ele em listas de terceiros e sua associação account_links/guest. FKs removem participações e anulam a atribuição de última edição em conteúdo colaborativo de terceiros, que é preservado. Como o modelo legado não possui autor original de cada texto, não é seguro tentar excluir conteúdo de listas de terceiros por heurística. Revisar o tratamento de solicitações específicas de conteúdo pessoal com o responsável por privacidade.
+
+A exclusão registra somente o UUID central e instante de corte em trevvos_todo.account_deletions. Essa retenção técnica pseudônima evita que sessões pré-exclusão recriem dados ou que um dispositivo retorne dados locais antigos após novo login. Sessões pré-corte recebem 410 FLOW_ACCOUNT_DELETED inclusive para IA/invites. A exclusão não revoga globalmente a identidade nem altera dados de outros produtos. Uma nova autenticação Google posterior ao corte permite começar do zero. accountGuest verifica a sessão novamente sob advisory lock; operações antigas não podem recriar o guest removido. Rollback da migration quando houver marcadores exige plano de preservação aprovado.
+
+App: indicação explícita de irreversibilidade no Perfil; apaga apenas tasks/groups/schemaVersion/cache do ID autenticado, bloqueia sessão e guarda marcador local para não apagar novos dados repetidamente. Login/restore consultam status antes de liberar telas; 410 remoto limpa estado local. Dispositivos offline não podem receber exclusão até reconectar; dados legados anônimos sem titular verificado permanecem intactos, conforme autorização anterior. Notificações/preferências genéricas não são conteúdo de lista. Marcador não contém e-mail, nome, lista ou token.
+
+Página pública GET /flow/account-deletion no mesmo backend, login Google com nonce Identity, confirmação explícita, bearer apenas em memória, sem cookies/tokens em URL e CSP restritiva. O endpoint não é por si só publicado nem cadastrado na Play Console. Usa o client ID Web do Identity (público); registrar a origem HTTPS exata do host de homologação e produção e testar FedCM/popup em browsers reais. Nenhum novo serviço nem dependência web.
+
+## Aceite e limites de release
+- Teste unitário, typecheck, lint, build; E2E em Postgres descartável: 401, 400, exclusão própria, terceiros preservados, novo login vazio, sessão antiga 410, Identity continua ativa.
+- Build interna Android e teste manual com duas contas e navegador, inclusive conta excluída por outro dispositivo e migração de chave local.
+- Validar política/privacidade: explicar retenção técnica (critério/prazo a aprovar; hoje marcador permanece enquanto necessário para impedir retorno de sessão/dados), dados de terceiros e backups conforme operação real; confirmar canal de privacidade para casos específicos. Atualizar Data Safety/App Access e cadastrar URL de exclusão na Play Console somente após deploy aprovado.
+- Sem senha ou segredo em app/site, sem merge/deploy e sem acesso a DB real.
