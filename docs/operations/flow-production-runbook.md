@@ -1,6 +1,6 @@
 # Trevvos Flow: runbook de produção (FLOW-005)
 
-**Nada aqui foi executado.** Cada etapa marcada com 🔒 exige autorização explícita de Lucas para
+**Etapas 1 a 4 executadas em 01/01/2027**, com a IA desligada; evidências na issue #57. Cada etapa marcada com 🔒 exige autorização explícita de Lucas para
 aquela execução. Estado verificado em 01/01/2027; reconfirme antes de agir.
 
 ## Estado atual
@@ -10,7 +10,7 @@ aquela execução. Estado verificado em 01/01/2027; reconfirme antes de agir.
 | API | `ca-trevvos-api-br-prod` / `rg-trevvos-prod`, revisão `--0000003`, `minReplicas 0`, `maxReplicas 1` |
 | Imagem (rollback) | `ghcr.io/lucastrevvos/trevvos-api@sha256:6e005433b6e15c78211376225f840409b70b073c47dde3c3d7b050bc0bb3d8de` |
 | Flow | ausente (404). Faltam `FLOW_PUBLIC_ORIGIN`, `AI_*` e o secret da OpenAI |
-| Banco | não consultado. Esperadas 17 migrations aplicadas e 4 pendentes |
+| Banco | PostgreSQL 18. API usa `trevvos_prod_app`, restrito; o dono das tabelas é `trevvos_prod_owner`. Flow e Commerce ausentes |
 | Domínio do Flow | `flow.trevvos.com.br`, CNAME para o Container App de produção (01/01/2027, autorizado por Lucas). `api.trevvos.com.br` continua no servidor antigo |
 | EAS production | sem `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`; API = `https://api.trevvos.com.br` |
 
@@ -40,19 +40,26 @@ Anotar o digest da imagem: é o mesmo que vai para produção.
 
 ### 3. Banco de produção 🔒
 
-1. Conferir o host de destino sem exibir a URL.
-2. Fazer `pg_dump` e **restaurar** em Postgres descartável. O arquivo contém dados pessoais.
-3. Em `src/backend`, com `DATABASE_URL` de produção só na sessão do operador:
+**Ordem obrigatória.** Aplicar só as migrations impede novos logins de todos os produtos, inclusive do
+KM One: o gatilho da exclusão precisa de uma permissão que `trevvos_prod_app` não tem. Reproduzido e
+corrigido em réplica com PostgreSQL 18, os mesmos papéis e as imagens atual e nova.
 
-   ```
-   npx --no-install dbmate --env DATABASE_URL --env-file NUL status
-   ```
+Tudo com `trevvos_prod_owner`, conexão direta (sem `-pooler`) e sem exibir a URL:
 
-   Parar se as pendentes não forem exatamente `20270101050000`, `20270101053000`,
-   `20270101150000` e `20270101190000`, ou se o schema `trevvos_todo` já existir.
-4. Trocar `status` por `migrate` e repetir `status`.
-5. Se a API usar um usuário de banco diferente do que rodou a migration, conceder a ele acesso ao
-   schema `trevvos_todo`. Sem isso o Flow responde 500.
+1. Conferir o host e o banco (`trevvos_prod`).
+2. `pg_dump` com a imagem `postgres:18` (a 17 recusa o servidor). Restaurar em PostgreSQL 18
+   descartável, comparar contagens e ensaiar os passos 3 a 6 na cópia. Contém dados pessoais.
+   Fora do Neon, gerar o SQL com `pg_restore -f -` e retirar as linhas `SET (pg_attver=...)`, atributo
+   interno do Neon; `--exit-on-error` direto falha.
+3. `dbmate status`. Esperadas 8 pendentes: `20261216141500`, `20261216145000`, `20261216151000`,
+   `20261216152500` (Commerce) e `20270101050000`, `20270101053000`, `20270101150000`,
+   `20270101190000`. Parar se forem outras.
+4. Executar `flow-production-grants-1-before.sql` em uma transação.
+5. `dbmate migrate` **sem** `DBMATE_STRICT`: as do Commerce são anteriores à última aplicada.
+6. Executar `flow-production-grants-2-after.sql` em uma transação. Conferir um login do KM One.
+
+O Commerce entra vazio e sem permissão de escrita, portanto continua indisponível. As tabelas existem
+porque a exclusão da conta consulta as organizações.
 
 ### 4. API de produção 🔒
 
