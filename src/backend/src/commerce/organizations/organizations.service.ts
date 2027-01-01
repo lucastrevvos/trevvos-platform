@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
+import { rejectDeletedUser } from '../../identity/deleted-user.js';
 import { DatabaseService } from '../../database/database.service.js';
 import {
   hasCommercePermission,
@@ -57,8 +58,8 @@ export class OrganizationsService {
         [organization.id, userId],
       );
 
-      return { ...organization, role: 'owner' };
-    });
+      return { ...organization, role: 'owner' as const };
+    }).catch(rejectDeletedUser);
   }
 
   async listForUser(userId: string): Promise<Organization[]> {
@@ -174,7 +175,7 @@ export class OrganizationsService {
       const row = organization.rows[0];
       if (!row) throw new NotFoundException();
       return { ...row, role: invitation.role };
-    });
+    }).catch(rejectDeletedUser);
   }
 
   async removeMember(
@@ -190,6 +191,34 @@ export class OrganizationsService {
         [organizationId, targetUserId],
       );
       if (result.rowCount !== 1) throw new NotFoundException();
+    });
+  }
+
+  /** The previous owner stays as admin, so the organization always has exactly one owner. */
+  async transferOwnership(
+    userId: string,
+    organizationId: string,
+    targetUserId: string,
+  ): Promise<void> {
+    await this.database.transaction(async (client) => {
+      const members = await client.query<{ userId: string; role: CommerceRole }>(
+        `SELECT user_id AS "userId", role FROM commerce.organization_members
+         WHERE organization_id = $1 AND user_id IN ($2, $3)
+         ORDER BY user_id FOR UPDATE`,
+        [organizationId, userId, targetUserId],
+      );
+      const current = members.rows.find((member) => member.userId === userId);
+      const target = members.rows.find((member) => member.userId === targetUserId);
+      if (!current) throw new NotFoundException();
+      if (current.role !== 'owner') throw new ForbiddenException();
+      if (!target) throw new NotFoundException();
+      if (target === current) throw new ConflictException('Already the owner');
+      await client.query(
+        `UPDATE commerce.organization_members
+         SET role = CASE WHEN user_id = $3 THEN 'owner' ELSE 'admin' END
+         WHERE organization_id = $1 AND user_id IN ($2, $3)`,
+        [organizationId, userId, targetUserId],
+      );
     });
   }
 

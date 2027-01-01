@@ -13,6 +13,7 @@ import {
   FLOW_SESSION_SQL,
   type FlowSessionRow,
 } from "./flow-session-state.js";
+import { FlowAccountData } from "./flow-account-data.js";
 import { flowInviteWebLink } from "./flow-invite-page.js";
 import { DatabaseService } from "../database/database.service.js";
 import type {
@@ -36,7 +37,10 @@ const inviteFields = `token,list_id AS "listId",role,expires_at AT TIME ZONE 'UT
 const utc = "(now() AT TIME ZONE 'UTC')";
 @Injectable()
 export class FlowService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly data: FlowAccountData,
+  ) {}
   private clean(value: string) {
     const v = value.trim();
     if (!v) throw new BadRequestException("Text is required");
@@ -103,43 +107,7 @@ export class FlowService {
     return this.db.transaction(async (tx) => {
       await this.lockAccount(tx, userId);
       await this.activeSession(tx, userId, sessionId);
-      const link = (
-        await tx.query<{ guest_id: string }>(
-          "SELECT guest_id FROM trevvos_todo.account_links WHERE user_id=$1",
-          [userId],
-        )
-      ).rows[0];
-      if (link) {
-        const guest = link.guest_id;
-        // Serialize against list changes. A stale request cannot recreate a removed guest.
-        await tx.query(
-          `SELECT l.id FROM trevvos_todo.lists l WHERE
-          l.owner_guest_id=$1 OR EXISTS (SELECT 1 FROM trevvos_todo.list_members m WHERE m.list_id=l.id AND m.guest_id=$1)
-          OR EXISTS (SELECT 1 FROM trevvos_todo.invites i WHERE i.list_id=l.id AND i.created_by_guest_id=$1)
-          OR EXISTS (SELECT 1 FROM trevvos_todo.todo_items t WHERE t.list_id=l.id AND t.updated_by_guest_id=$1)
-          ORDER BY l.id FOR UPDATE`,
-          [guest],
-        );
-        await tx.query(
-          "DELETE FROM trevvos_todo.lists WHERE owner_guest_id=$1",
-          [guest],
-        );
-        await tx.query(
-          "DELETE FROM trevvos_todo.invites WHERE created_by_guest_id=$1",
-          [guest],
-        );
-        await tx.query(
-          "DELETE FROM trevvos_todo.account_links WHERE user_id=$1",
-          [userId],
-        );
-        // FK cascades memberships and nulls last-editor attribution on third-party items.
-        await tx.query("DELETE FROM trevvos_todo.guests WHERE id=$1", [guest]);
-      }
-      // Keep anonymous rows so deleting the account does not reset the global AI budget.
-      await tx.query(
-        "UPDATE trevvos_todo.ai_usage SET user_id=NULL WHERE user_id=$1",
-        [userId],
-      );
+      await this.data.eraseContent(tx, userId);
       const cutoff = (
         await tx.query<{ deleted_at: Date }>(
           `INSERT INTO trevvos_todo.account_deletions(user_id,deleted_at)

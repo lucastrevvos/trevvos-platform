@@ -30,12 +30,19 @@ export class FlowPrivacyPageController {
 <h2>Para que usamos</h2><p>Para autenticar você, manter e compartilhar suas listas, gerar sugestões a seu pedido, proteger o serviço e controlar custos. Não vendemos seus dados nem os usamos para publicidade.</p>
 <h2>Com quem compartilhamos</h2><p>Participantes de uma lista compartilhada veem o conteúdo dela. Quem recebe um convite pode entrar na lista enquanto ele for válido. Usamos Google (login), Microsoft Azure (hospedagem), Neon (banco de dados) e OpenAI (sugestões), que podem tratar dados fora do Brasil.</p>
 <h2>Segurança</h2><p>Os dados trafegam com criptografia (HTTPS). A credencial de sessão fica no armazenamento seguro do aparelho.</p>
-<h2>Retenção e exclusão</h2><ul>
-<li>Mantemos conta e listas compartilhadas enquanto a conta Flow existir. Registros de uso da IA com mais de 90 dias são apagados quando a função é usada.</li>
-<li>Você pode excluir a conta no app, em Perfil, Excluir conta do Flow, ou pela <a href="/flow/account-deletion">página de exclusão</a>. As listas que você possui são apagadas para todos os participantes.</li>
-<li>Itens que você adicionou a listas de outras pessoas permanecem nelas, sem ligação com a sua conta. Registros de uso da IA são desvinculados de você.</li>
-<li>Guardamos um identificador interno e a data da exclusão para impedir que sessões antigas recriem dados. Cópias de segurança podem conservar dados por período limitado.</li>
-<li>A conta Trevvos (nome, e-mail e identificador Google) é comum a outros produtos e não é apagada com a conta Flow. Para excluí-la também, escreva para o contato abaixo.</li>
+<h2>Exclusão</h2><p>No app, em Perfil, ou pela <a href="/flow/account-deletion">página de exclusão</a>, você escolhe:</p><ul>
+<li><strong>Somente os dados do Flow:</strong> apaga as listas que você possui, para todos os participantes, e remove você das listas de outras pessoas. Sua conta Trevvos continua.</li>
+<li><strong>Conta Trevvos completa:</strong> apaga também nome, e-mail, vínculo com o Google, sessões e os dados do KM One e do Commerce ligados a você. Pede uma nova confirmação com o Google.</li>
+<li>Se você for o único proprietário de uma organização no Commerce, é preciso transferir a propriedade ou encerrar a organização antes de excluir a conta completa.</li>
+<li>Itens que você adicionou a listas de outras pessoas e o histórico de estoque de organizações permanecem, sem seu nome ou e-mail.</li>
+<li>Listas locais são apagadas no aparelho em que você faz a exclusão pelo app. Em outros aparelhos, limpe os dados do app.</li>
+</ul>
+<h2>Por quanto tempo guardamos</h2><ul>
+<li>Conta e listas compartilhadas: enquanto a conta existir.</li>
+<li>Registros de uso da IA: 90 dias, apagados no uso seguinte da função. Na exclusão, são desvinculados de você.</li>
+<li>Após excluir somente o Flow: um identificador interno e a data, enquanto a conta Trevvos existir, para impedir que sessões antigas recriem dados.</li>
+<li>Após excluir a conta completa: um identificador interno sem dados pessoais e as datas de criação e exclusão, para preservar registros de terceiros.</li>
+<li>Cópias de segurança: por período limitado.</li>
 </ul>
 <h2>Seus direitos e contato</h2><p>Para acessar, corrigir ou excluir seus dados, ou tirar dúvidas, escreva para <a href="mailto:contato@trevvos.com.br">contato@trevvos.com.br</a>.</p>
 </main></body></html>`);

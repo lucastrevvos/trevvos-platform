@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { OrganizationsController } from './organizations/organizations.controller.js';
+import { CommerceAccountData } from './organizations/commerce-account-data.js';
 import { OrganizationsService } from './organizations/organizations.service.js';
 
 import { CatalogController } from './catalog/catalog.controller.js';
@@ -13,6 +14,7 @@ import { InventoryService } from './inventory/inventory.service.js';
 @Module({
   imports: [DatabaseModule, IdentityModule],
   controllers: [OrganizationsController, CatalogController, InventoryController],
-  providers: [OrganizationsService, CatalogService, InventoryService],
+  providers: [OrganizationsService, CatalogService, InventoryService, CommerceAccountData],
+  exports: [CommerceAccountData],
 })
 export class CommerceModule {}

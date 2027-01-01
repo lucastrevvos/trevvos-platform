@@ -12,6 +12,7 @@ import { SESSION_REPOSITORY } from './ports/session.repository.js';
 import { PostgresSessionRepository } from './persistence/postgres-session.repository.js';
 import { RefreshTokenService } from './auth/refresh-token.service.js';
 import { SessionService } from './session.service.js';
+import { IdentityAccountData } from './identity-account-data.js';
 import { AuthChallengeService } from './auth/auth-challenge.service.js';
 import { IdentityController } from './identity.controller.js';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -62,6 +63,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
     RefreshTokenService,
     SessionService,
     AuthChallengeService,
+    IdentityAccountData,
     {
       provide: IDENTITY_REPOSITORY,
       useClass: PostgresIdentityRepository,
@@ -71,6 +73,13 @@ import { ThrottlerModule } from '@nestjs/throttler';
       useClass: PostgresSessionRepository,
     },
   ],
-  exports: [AuthenticationGuard, AccessTokenService, IdentityService],
+  exports: [
+    AuthenticationGuard,
+    AccessTokenService,
+    IdentityService,
+    GoogleAuthService,
+    AuthChallengeService,
+    IdentityAccountData,
+  ],
 })
 export class IdentityModule {}

@@ -10,7 +10,7 @@ aquela execução. Estado verificado em 01/01/2027; reconfirme antes de agir.
 | API | `ca-trevvos-api-br-prod` / `rg-trevvos-prod`, revisão `--0000003`, `minReplicas 0`, `maxReplicas 1` |
 | Imagem (rollback) | `ghcr.io/lucastrevvos/trevvos-api@sha256:6e005433b6e15c78211376225f840409b70b073c47dde3c3d7b050bc0bb3d8de` |
 | Flow | ausente (404). Faltam `FLOW_PUBLIC_ORIGIN`, `AI_*` e o secret da OpenAI |
-| Banco | não consultado. Esperadas 17 migrations aplicadas e 3 pendentes |
+| Banco | não consultado. Esperadas 17 migrations aplicadas e 4 pendentes |
 | `api.trevvos.com.br` | aponta para `179.197.64.59` (fora da Azure), TLS inválido. Sem hostname no Container App |
 | EAS production | sem `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`; API = `https://api.trevvos.com.br` |
 
@@ -20,23 +20,23 @@ aquela execução. Estado verificado em 01/01/2027; reconfirme antes de agir.
    fica gravado no app, nos convites e na Play. Ver [plano](api-domain-migration-plan.md).
 2. **Cold start.** Com `minReplicas 0`, a primeira requisição em dev levou cerca de 43 s.
    `minReplicas 1` evita isso, com custo mensal.
-3. **Identidade central.** Excluir a conta Flow não apaga nome, e-mail e identificador Google em
-   `identity.*`. A política informa isso e oferece pedido por e-mail, com atendimento manual.
-   Recomendado concluir a [exclusão completa](../decisions/20270101-trevvos-account-deletion-plan.md)
-   antes do lançamento público.
+3. **Retenção.** Aprovar os prazos propostos no
+   [plano de exclusão](../decisions/20270101-trevvos-account-deletion-plan.md) e o encerramento de
+   organizações no Commerce.
 4. **Textos.** Aprovar a política (`/flow/privacy`) e confirmar que `contato@trevvos.com.br` recebe.
 
 ## Ordem de execução
 
 ### 1. Merge 🔒
 
-Ordem: #48, #50, #52, #54, FLOW-005. Retargetar cada PR para `main` após o anterior. Merge em
+Ordem: #48, #50, #52, #54, #56, FLOW-006. Retargetar cada PR para `main` após o anterior. Merge em
 `main` dispara CI e publicação da Vercel. Não altera `src/frontend`.
 
 ### 2. Dev 🔒
 
-O Backend Deploy a partir de `main` publica a imagem **e atualiza a dev**. Antes dele, aplicar
-`20270101150000_flow_ai_usage.sql` no banco dev. Depois, testar IA, limite e exclusão.
+`20270101150000` já está na dev. Falta `20270101190000`, que deve rodar **antes** da imagem da
+FLOW-006. O Backend Deploy a partir de `main` publica a imagem e atualiza a dev. Depois, testar IA,
+limite e as duas exclusões, com contas descartáveis.
 Anotar o digest da imagem: é o mesmo que vai para produção.
 
 ### 3. Banco de produção 🔒
@@ -49,8 +49,8 @@ Anotar o digest da imagem: é o mesmo que vai para produção.
    npx --no-install dbmate --env DATABASE_URL --env-file NUL status
    ```
 
-   Parar se as pendentes não forem exatamente `20270101050000`, `20270101053000` e
-   `20270101150000`, ou se o schema `trevvos_todo` já existir.
+   Parar se as pendentes não forem exatamente `20270101050000`, `20270101053000`,
+   `20270101150000` e `20270101190000`, ou se o schema `trevvos_todo` já existir.
 4. Trocar `status` por `migrate` e repetir `status`.
 5. Se a API usar um usuário de banco diferente do que rodou a migration, conceder a ele acesso ao
    schema `trevvos_todo`. Sem isso o Flow responde 500.
