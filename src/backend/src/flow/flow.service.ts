@@ -7,6 +7,11 @@ import {
 } from "@nestjs/common";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
+import {
+  checkFlowSession,
+  FLOW_SESSION_SQL,
+  type FlowSessionRow,
+} from "./flow-session-state.js";
 import { DatabaseService } from "../database/database.service.js";
 import type {
   CreateInviteDto,
@@ -68,8 +73,84 @@ export class FlowService {
       [id],
     );
   }
-  async accountGuest(userId: string) {
+  private async lockAccount(tx: PoolClient, userId: string) {
+    await tx.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 741003))",
+      [userId],
+    );
+  }
+  private async activeSession(
+    tx: PoolClient,
+    userId: string,
+    sessionId: string,
+  ) {
+    return checkFlowSession(
+      (await tx.query<FlowSessionRow>(FLOW_SESSION_SQL, [sessionId, userId]))
+        .rows[0],
+    );
+  }
+  async accountStatus(userId: string, sessionId: string) {
+    const row = checkFlowSession(
+      (
+        await this.db.query<FlowSessionRow>(FLOW_SESSION_SQL, [
+          sessionId,
+          userId,
+        ])
+      ).rows[0],
+    );
+    return { deletedAt: row.deleted_at?.toISOString() ?? null };
+  }
+  async deleteAccount(userId: string, sessionId: string) {
     return this.db.transaction(async (tx) => {
+      await this.lockAccount(tx, userId);
+      await this.activeSession(tx, userId, sessionId);
+      const link = (
+        await tx.query<{ guest_id: string }>(
+          "SELECT guest_id FROM trevvos_todo.account_links WHERE user_id=$1",
+          [userId],
+        )
+      ).rows[0];
+      if (link) {
+        const guest = link.guest_id;
+        // Serialize against list changes. A stale request cannot recreate a removed guest.
+        await tx.query(
+          `SELECT l.id FROM trevvos_todo.lists l WHERE
+          l.owner_guest_id=$1 OR EXISTS (SELECT 1 FROM trevvos_todo.list_members m WHERE m.list_id=l.id AND m.guest_id=$1)
+          OR EXISTS (SELECT 1 FROM trevvos_todo.invites i WHERE i.list_id=l.id AND i.created_by_guest_id=$1)
+          OR EXISTS (SELECT 1 FROM trevvos_todo.todo_items t WHERE t.list_id=l.id AND t.updated_by_guest_id=$1)
+          ORDER BY l.id FOR UPDATE`,
+          [guest],
+        );
+        await tx.query(
+          "DELETE FROM trevvos_todo.lists WHERE owner_guest_id=$1",
+          [guest],
+        );
+        await tx.query(
+          "DELETE FROM trevvos_todo.invites WHERE created_by_guest_id=$1",
+          [guest],
+        );
+        await tx.query(
+          "DELETE FROM trevvos_todo.account_links WHERE user_id=$1",
+          [userId],
+        );
+        // FK cascades memberships and nulls last-editor attribution on third-party items.
+        await tx.query("DELETE FROM trevvos_todo.guests WHERE id=$1", [guest]);
+      }
+      const cutoff = (
+        await tx.query<{ deleted_at: Date }>(
+          `INSERT INTO trevvos_todo.account_deletions(user_id,deleted_at)
+         VALUES($1,clock_timestamp()) ON CONFLICT(user_id) DO UPDATE
+         SET deleted_at=EXCLUDED.deleted_at RETURNING deleted_at`,
+          [userId],
+        )
+      ).rows[0];
+      return { deletedAt: cutoff.deleted_at.toISOString() };
+    });
+  }
+  async accountGuest(userId: string, sessionId: string) {
+    return this.db.transaction(async (tx) => {
+      await this.lockAccount(tx, userId);
+      await this.activeSession(tx, userId, sessionId);
       const existing = (
         await tx.query<{ guest_id: string }>(
           "SELECT guest_id FROM trevvos_todo.account_links WHERE user_id=$1",
@@ -98,14 +179,12 @@ export class FlowService {
   async bootstrap(id: string) {
     return this.db.transaction(async (tx) => {
       const result = await tx.query(
-        "INSERT INTO trevvos_todo.guests(id) VALUES ($1) ON CONFLICT DO NOTHING",
-        [id],
-      );
-      await tx.query(
         `UPDATE trevvos_todo.guests SET last_seen_at=${utc} WHERE id=$1`,
         [id],
       );
-      return { guestId: id, created: result.rowCount === 1 };
+      if (!result.rowCount)
+        throw new NotFoundException("Flow account not found");
+      return { guestId: id, created: false };
     });
   }
   async lists(id: string) {
@@ -118,7 +197,6 @@ export class FlowService {
   }
   async createList(guestId: string, title: string) {
     return this.db.transaction(async (tx) => {
-      await this.ensureGuest(tx, guestId);
       const id = randomUUID();
       const row = (
         await tx.query(
@@ -326,7 +404,6 @@ export class FlowService {
         };
       if (i.uses >= i.maxUses)
         throw new ForbiddenException("Invite max uses reached");
-      await this.ensureGuest(tx, guest);
       await tx.query(
         "INSERT INTO trevvos_todo.list_members(list_id,guest_id,role) VALUES($1,$2,$3)",
         [listId, guest, i.role],

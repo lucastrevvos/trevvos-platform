@@ -21,6 +21,7 @@ import {
   CreateInviteDto,
   CreateItemDto,
   CreateListDto,
+  DeleteFlowAccountDto,
   UpdateItemDto,
 } from "./flow.dto.js";
 
@@ -37,7 +38,22 @@ export class FlowController {
   constructor(private readonly flow: FlowService) {}
   private async guest(req: AuthenticatedRequest) {
     if (!req.auth) throw new UnauthorizedException();
-    return this.flow.accountGuest(req.auth.userId);
+    return this.flow.accountGuest(req.auth.userId, req.auth.sessionId);
+  }
+  @Get("account/status")
+  @Header("Cache-Control", "no-store")
+  status(@Req() req: AuthenticatedRequest) {
+    if (!req.auth) throw new UnauthorizedException();
+    return this.flow.accountStatus(req.auth.userId, req.auth.sessionId);
+  }
+  @Post("account/delete")
+  @Header("Cache-Control", "no-store")
+  deleteAccount(
+    @Req() req: AuthenticatedRequest,
+    @Body() _dto: DeleteFlowAccountDto,
+  ) {
+    if (!req.auth) throw new UnauthorizedException();
+    return this.flow.deleteAccount(req.auth.userId, req.auth.sessionId);
   }
   @Post("guest/bootstrap")
   @Header("Cache-Control", "no-store")

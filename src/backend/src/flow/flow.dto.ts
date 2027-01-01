@@ -44,3 +44,7 @@ export class SuggestItemsDto {
   existingItems!: string[];
   @IsString() @MaxLength(20) locale!: string;
 }
+
+export class DeleteFlowAccountDto {
+  @IsIn(["DELETE_FLOW_ACCOUNT"]) confirmation!: "DELETE_FLOW_ACCOUNT";
+}

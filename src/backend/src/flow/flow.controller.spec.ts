@@ -19,7 +19,7 @@ describe("Flow credentials", () => {
       headers: {},
       auth: { userId: "account", sessionId: "session" },
     });
-    expect(flow.accountGuest).toHaveBeenCalledWith("account");
+    expect(flow.accountGuest).toHaveBeenCalledWith("account", "session");
     expect(flow.lists).toHaveBeenCalledWith("account-guest");
   });
   it("rejects missing authentication even if invoked directly", async () => {

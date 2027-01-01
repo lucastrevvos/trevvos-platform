@@ -5,9 +5,14 @@ import { type AuthenticationGuard } from "../identity/auth/authentication.guard.
 import { FlowSessionGuard } from "./flow-session.guard.js";
 
 describe("Flow session guard", () => {
-  const setup = (rowCount: number) => {
+  const setup = (rowCount: number, deleted = false) => {
     const auth = { canActivate: vi.fn(async () => true) };
-    const db = { query: vi.fn(async () => ({ rowCount })) };
+    const db = {
+      query: vi.fn(async () => ({
+        rowCount,
+        rows: rowCount ? [{ deleted }] : [],
+      })),
+    };
     const context = {
       switchToHttp: () => ({
         getRequest: () => ({ auth: { userId: "u", sessionId: "s" } }),
@@ -31,6 +36,12 @@ describe("Flow session guard", () => {
     const { guard, context } = setup(0);
     await expect(guard.canActivate(context)).rejects.toMatchObject({
       status: 401,
+    });
+  });
+  it("rejects an otherwise live session created before Flow account deletion", async () => {
+    const { guard, context } = setup(1, true);
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      status: 410,
     });
   });
   it("does not query sessions for invalid bearer", async () => {
