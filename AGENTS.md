@@ -1,5 +1,11 @@
 # Instruções Para Agentes
 
+Este arquivo é o contrato compartilhado entre todos os agentes de IA que trabalham neste
+repositório (Claude, ChatGPT/Codex ou outros). `CLAUDE.md` e instruções equivalentes de outras
+ferramentas devem referenciar este arquivo em vez de duplicar suas regras. Em caso de conflito,
+a [constituição do Spec Kit](.specify/memory/constitution.md) tem precedência sobre este arquivo
+(ver seção "Governança" dela); este arquivo não pode enfraquecer nem contradizer a constituição.
+
 - Preserve o monólito modular em um único repositório.
 - Não crie microserviços, Kubernetes, filas, event bus ou abstrações sem necessidade imediata.
 - Não implemente funcionalidades não solicitadas. Em especial, não antecipe cadastro, login, perfis, habilidades, matching, chat, agenda, pagamentos, IA ou painel administrativo.
@@ -16,11 +22,59 @@
 - Nunca implemente vantagem individual para doadores. Doações sustentam o fundo comunitário global.
 - Não use, copie, modifique nem dependa de `lucastrevvos/portaltrevvos`.
 
-## Restrição pedagógica definitiva do backend
+## Estado atual do backend
 
-- O .NET existente está arquivado em `legacy/dotnet`. Preserve esse histórico.
-- `src/backend` fica disponível somente com `.gitkeep`; não inicialize a nova aplicação nesta missão.
-- Não crie scaffolding, `package.json`, configurações TypeScript, dependências, Dockerfiles, pipelines, schemas, migrations ou código NestJS para o novo backend.
-- Toda a construção da nova aplicação, desde o primeiro comando de terminal até a operação em produção, será realizada manualmente pelo proprietário, sob orientação do ChatGPT, utilizando o Método DECA.
-- A responsabilidade desta missão termina com o repositório preparado, versionado, publicado no GitHub e validado. Não execute os scripts históricos de recuperação como continuação automática.
-- Decisão registrada no [ADR 0008](docs/decisions/0008-dotnet-archive-and-deca-boundary.md).
+- O .NET existente está arquivado em `legacy/dotnet`. Preserve esse histórico; não execute os
+  scripts históricos de recuperação como continuação automática.
+- O novo backend é **NestJS + TypeScript sobre PostgreSQL sem ORM**, com migrations via
+  `dbmate`. É arquitetura ativa e em evolução contínua (Identity, Commerce), não um protótipo.
+- A restrição pedagógica original do ADR 0008, que reservava `src/backend` apenas com
+  `.gitkeep` e proibia scaffolding/NestJS, foi superada pelos fatos antes de qualquer revogação
+  formal: os ADRs 0009–0011 e o ADR 0012 na branch Commerce documentam a evolução. O
+  [ADR 0013](docs/decisions/0013-multi-agent-operation-and-deca-boundary-end.md) formaliza essa
+  revogação. O Método DECA deixa de ser uma restrição à implementação autônoma; agentes de IA
+  podem construir o backend sob as regras deste arquivo e da constituição do Spec Kit.
+- `main` e as branches de feature divergiram de forma independente a partir de um ancestral
+  comum; não assuma que uma é estritamente "mais nova" que a outra nem que `main` está
+  congelada. Antes de qualquer merge, verifique a divergência real com
+  `git rev-list --left-right --count origin/main...<branch>` e consulte
+  [docs/operations/main-reconciliation-plan.md](docs/operations/main-reconciliation-plan.md) —
+  os números daquele documento já foram contestados por revisão independente uma vez; trate-os
+  como ponto de partida a reverificar, não como fato assentado.
+- `backend-deploy.yml` já publica com sucesso a partir de `main` (via `workflow_dispatch`) no
+  ambiente de desenvolvimento (`rg-trevvos-dev` / `ca-trevvos-api-br-dev`); isso já aconteceu
+  múltiplas vezes. A exigência de aprovação humana para deploy é uma **regra documentada**
+  deste arquivo, não um controle técnico — o job `deploy` não declara `environment` no GitHub
+  Actions, então nada impede tecnicamente um agente com permissão de disparar o workflow de
+  fazê-lo sozinho. Trate a regra como vinculante por convenção até que exista um controle
+  técnico equivalente, e nunca disparar `workflow_dispatch` de deploy, nem publicar via push/PR ou merge que acione
+  deploy/preview sem autorização explícita. A Vercel publica previews de branches e pode publicar
+  produção automaticamente ao atualizar `main`.
+- Respeite os ADRs 0009–0011 e as decisões do produto em escopo. O [ADR 0012 do Commerce](https://github.com/lucastrevvos/trevvos-platform/blob/d7778f6da3b0b4b50672c3b8c0a46ee00f3891b4/docs/decisions/0012-commerce-mercado-livre-oauth.md) está na branch de feature e não implica integração na `main`.
+- Para KM One Admin, leia os [limites de acesso e suporte](docs/decisions/20261231-kmone-admin.md),
+  a [decisão de login isolado](docs/decisions/20261231-kmone-admin-login.md) e o
+  [runbook do painel](src/frontend/trevvos-admin/README.md). Não execute ativação, alterações
+  de configuração Azure, permissões ou acesso a dados reais sem autorização específica.
+
+## Operação multiagente
+
+- Missões são gerenciadas por GitHub Issues; o trabalho correspondente é entregue por Pull
+  Request vinculado à issue. Não crie trabalho fora desse rastreamento para mudanças que não
+  sejam triviais.
+- Use `git worktree` para isolar agentes trabalhando em missões simultâneas; não compartilhe um
+  único worktree/branch entre missões concorrentes. Nunca modifique a branch ou o worktree de
+  outra missão em andamento sem coordenação explícita.
+- Ao encerrar ou pausar uma missão, siga o
+  [protocolo de transferência de missões](docs/operations/agent-mission-handoff.md) para que o
+  próximo agente (humano ou IA) retome o trabalho sem recapitular o que já foi decidido.
+- Abra PRs usando o [template padrão](.github/PULL_REQUEST_TEMPLATE.md), preenchendo critérios
+  de aceite, testes executados, riscos e instruções de continuidade.
+- Deploys em qualquer ambiente, inclusive os indiretos, exigem aprovação humana explícita.
+  Nenhum agente deve disparar `workflow_dispatch` de deploy ou mesclar para `main` por conta
+  própria.
+- `npm run db:migrate`/`db:rollback`/`db:new` chamam `dbmate` diretamente contra o
+  `DATABASE_URL` configurado, sem o guard de `db:test:*` (ver [ADR 0010](docs/decisions/0010-isolated-test-database-and-postgresql-limits.md)).
+  Antes de rodar qualquer um desses comandos, confirme para qual banco `DATABASE_URL` aponta
+  sem ler ou ecoar o `.env`, e só execute automaticamente contra um banco descartável/isolado já
+  autorizado para a missão. Nunca execute esses comandos contra um banco de desenvolvimento
+  compartilhado ou de produção sem autorização humana específica para aquela execução.
