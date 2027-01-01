@@ -1,6 +1,6 @@
 # Trevvos Flow: runbook de produção (FLOW-005)
 
-**Nada aqui foi executado.** Cada etapa marcada com 🔒 exige autorização explícita de Lucas para
+**Etapas 1 a 4 executadas em 01/01/2027**, com a IA desligada; evidências na issue #57. Cada etapa marcada com 🔒 exige autorização explícita de Lucas para
 aquela execução. Estado verificado em 01/01/2027; reconfirme antes de agir.
 
 ## Estado atual
@@ -49,6 +49,8 @@ Tudo com `trevvos_prod_owner`, conexão direta (sem `-pooler`) e sem exibir a UR
 1. Conferir o host e o banco (`trevvos_prod`).
 2. `pg_dump` com a imagem `postgres:18` (a 17 recusa o servidor). Restaurar em PostgreSQL 18
    descartável, comparar contagens e ensaiar os passos 3 a 6 na cópia. Contém dados pessoais.
+   Fora do Neon, gerar o SQL com `pg_restore -f -` e retirar as linhas `SET (pg_attver=...)`, atributo
+   interno do Neon; `--exit-on-error` direto falha.
 3. `dbmate status`. Esperadas 8 pendentes: `20261216141500`, `20261216145000`, `20261216151000`,
    `20261216152500` (Commerce) e `20270101050000`, `20270101053000`, `20270101150000`,
    `20270101190000`. Parar se forem outras.
