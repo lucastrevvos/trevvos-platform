@@ -16,7 +16,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsIn, IsString, Length, Matches } from 'class-validator';
+import { IsIn, IsString, IsUUID, Length, Matches } from 'class-validator';
 import {
   AuthenticationGuard,
   type AuthenticatedRequest,
@@ -41,6 +41,11 @@ class CreateOrganizationDto {
 class CreateInvitationDto {
   @IsIn(['admin', 'member'])
   role: InvitedRole;
+}
+
+class TransferOwnershipDto {
+  @IsUUID()
+  userId: string;
 }
 
 class AcceptInvitationDto {
@@ -103,6 +108,19 @@ export class OrganizationsController {
     @Body() dto: CreateInvitationDto,
   ): Promise<OrganizationInvitation> {
     return this.organizations.invite(this.userId(request), organizationId, dto.role);
+  }
+
+  @Post('organizations/:organizationId/ownership')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header('Cache-Control', 'no-store')
+  transferOwnership(
+    @Req() request: AuthenticatedRequest,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Body() dto: TransferOwnershipDto,
+  ): Promise<void> {
+    return this.organizations.transferOwnership(
+      this.userId(request), organizationId, dto.userId,
+    );
   }
 
   @Post('invitations/accept')

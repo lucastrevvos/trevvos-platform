@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { rejectDeletedUser } from '../deleted-user.js';
 import { DatabaseService } from '../../database/database.service.js';
 
 import type { SessionRepository } from '../ports/session.repository.js';
@@ -139,6 +140,6 @@ export class PostgresSessionRepository implements SessionRepository {
       );
 
       return session;
-    });
+    }).catch(rejectDeletedUser);
   }
 }

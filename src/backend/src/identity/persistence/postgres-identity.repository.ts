@@ -18,7 +18,7 @@ export class PostgresIdentityRepository implements IdentityRepository {
        display_name AS "displayName",
        created_at AS "createdAt"
      FROM identity.users
-     WHERE id = $1`,
+     WHERE id = $1 AND deleted_at IS NULL`,
       [id],
     );
 

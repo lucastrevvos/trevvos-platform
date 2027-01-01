@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
+import { rejectDeletedUser } from '../identity/deleted-user.js';
 import { DatabaseService } from '../database/database.service.js';
 
 import { DATA_SHARING_DISCLOSURE_VERSION } from './data-sharing.config.js';
@@ -28,7 +29,7 @@ export class DriversService {
          work_city_ibge_code AS "workCityIbgeCode",
          work_city_updated_at AS "workCityUpdatedAt"`,
       [userId],
-    );
+    ).catch(rejectDeletedUser);
 
     const created = result.rows[0];
 

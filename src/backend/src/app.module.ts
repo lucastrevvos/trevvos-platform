@@ -1,4 +1,5 @@
 import { FlowModule } from './flow/flow.module.js';
+import { AccountDeletionModule } from './account-deletion/account-deletion.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
@@ -28,6 +29,7 @@ import { CommerceModule } from './commerce/commerce.module.js';
     CommerceModule,
     AdminModule,
     FlowModule,
+    AccountDeletionModule,
   ],
   controllers: [AppController],
   providers: [AppService],

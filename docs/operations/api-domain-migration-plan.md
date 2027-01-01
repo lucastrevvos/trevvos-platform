@@ -3,6 +3,9 @@
 Status: **proposto, nada executado**. Alterar DNS ou Azure exige autorização explícita de Lucas.
 Levantamento em 01/01/2027.
 
+> **Atualização de 01/01/2027:** Lucas escolheu `flow.trevvos.com.br` para o Flow. Este plano deixou de
+> ser necessário para o lançamento. Só interessa se `api.trevvos.com.br` for reaproveitado.
+
 ## Situação
 
 | Item | Evidência |
