@@ -87,6 +87,7 @@ O workflow histórico de validação .NET está em `legacy/dotnet/.github/workfl
 - [Plano de reconciliação de `main`](docs/operations/main-reconciliation-plan.md)
 - [Alinhamento entre a constituição do Spec Kit e o AGENTS.md](docs/operations/spec-kit-constitution-alignment.md)
 - [Integrações do Spec Kit: Codex e Claude Code](docs/operations/spec-kit-integrations.md)
+- [Ambiente local isolado por missão](docs/operations/mission-environments.md)
 - [Organização do repositório](docs/repository-architecture.md)
 - [Histórico de migrações](docs/migration-history.md)
 - [Limites dos módulos](docs/architecture/module-boundaries.md)

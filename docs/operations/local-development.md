@@ -61,6 +61,9 @@ branches de outra missão sem coordenação explícita (ver
 de trabalho atual antes de rodar comandos `git`/`npm` — checkouts aninhados ou worktrees trocados
 são uma causa real de confusão neste repositório.
 
+Um worktree não isola banco nem portas. Para isso, use o
+[ambiente local isolado por missão](mission-environments.md).
+
 ## Legado .NET
 
 A solução, os testes, os Compose, o exemplo de ambiente e os scripts históricos estão em [`legacy/dotnet`](../../legacy/dotnet/README.md). Consulte o README do arquivo para validar o legado sem banco. A raiz do monorepositório não contém mais uma solução .NET nem Compose ativo.

@@ -1,0 +1,83 @@
+# Ambiente local isolado por missão
+
+Cada missão pode ter worktree, portas e PostgreSQL 17 próprios. Os motivos e garantias estão no
+[ADR 0014](../decisions/0014-disposable-mission-database.md).
+
+Requisitos: Docker com contexto local, Node.js 24 e Git. Use somente dados fictícios.
+
+## Preparar
+
+Na raiz do repositório, em Git Bash ou PowerShell:
+
+```text
+git fetch origin
+node scripts/mission-env/cli.mjs create TREVVOS-EXEMPLO-001 --branch chore/exemplo-001
+```
+
+O comando cria `trevvos-worktrees/trevvos-exemplo-001` ao lado do checkout principal, a partir de
+`origin/main`. Use `--base` para partir de outro ponto. Depois, **na worktree criada**:
+
+```text
+cd src/backend && npm ci && cd ../..
+node scripts/mission-env/cli.mjs up TREVVOS-EXEMPLO-001
+node scripts/mission-env/cli.mjs migrate TREVVOS-EXEMPLO-001
+node scripts/mission-env/cli.mjs e2e TREVVOS-EXEMPLO-001
+```
+
+A missão é informada em todos os comandos, e eles só funcionam na worktree dela. Uma worktree que já
+existe também pode usar `up`, desde que não seja o checkout principal.
+
+## Comandos
+
+| Comando | Efeito |
+|---|---|
+| `create` | Cria worktree e branch. Repetir com os mesmos dados não muda nada |
+| `up` | Cria ou inicia o banco. Repetir não recria nem reinicia o container |
+| `status` | Verifica o ambiente e mostra as portas |
+| `migrate` | Aplica as migrations pendentes |
+| `e2e [filtros]` | Roda os testes E2E do backend, todos ou os arquivos filtrados |
+| `stop` | Para o banco e preserva os dados |
+| `cleanup` | **Não apaga nada.** Imprime os comandos de remoção, que exigem aprovação humana |
+
+## Portas
+
+Cada missão recebe um bloco de dez portas: a primeira é do banco, a segunda é reservada para a API e a
+terceira para o frontend. Veja as suas com `status`.
+
+O banco só escuta em `127.0.0.1`. **As portas de API e frontend são apenas reservadas.** Hoje o
+`main.ts` do backend escuta em todas as interfaces de rede, então iniciar a API a expõe à rede local.
+Por isso o perfil não traz um comando para iniciá-la; corrigir isso exige mudança na aplicação.
+
+## Quando algo é recusado
+
+O perfil para sem alterar nada quando não reconhece o ambiente.
+
+| Mensagem | O que fazer |
+|---|---|
+| `Docker already has resources for ...` | O estado local foi perdido ou a missão existe em outra worktree. Confirme com quem a criou antes de remover |
+| `Port ... is used by another process` | Libere a porta e repita |
+| `Another "up" holds ...` | Aguarde. Se nenhum `up` estiver rodando, remova a pasta vazia indicada |
+| `... with src/backend/.env present` | Use uma worktree sem `.env`. Nunca copie o de outra |
+| `The container does not match ...` | Não force. O container não é o que esta missão criou |
+
+## Transferência
+
+No [relatório de transferência](agent-mission-handoff.md), informe a missão, a worktree, as portas e se
+o banco ficou parado. Não copie `.mission/state.json`: ele contém as senhas locais.
+
+## Testes do perfil
+
+```text
+node --test scripts/mission-env/mission-env.test.mjs
+```
+
+São testes offline, sem Docker nem banco. Ainda não rodam no CI.
+
+Ensaio de 01/01/2027, com missões simultâneas em clone descartável:
+
+- `up` e `migrate` em paralelo; E2E com 108 de 108 testes em cada uma das duas missões.
+- Dados de uma missão invisíveis na outra, e credenciais recusadas entre elas.
+- Timeouts medidos: 15,0 s, 5,0 s e 30,0 s.
+- Recusas confirmadas: estado adulterado ou perdido, missão errada, porta ocupada e container parado.
+- Duas missões com o mesmo bloco preferido, iniciadas ao mesmo tempo, receberam portas diferentes.
+- Guard Neon e perfil de CI continuaram recusando o banco local.

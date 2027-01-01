@@ -1,0 +1,27 @@
+# Disposable PostgreSQL for one mission. Use it through scripts/mission-env/cli.mjs, which sets every variable.
+services:
+  postgres:
+    image: postgres:17
+    restart: "no"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${MISSION_ADMIN_PASSWORD:?}
+    ports:
+      - "127.0.0.1:${MISSION_DB_PORT:?}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    labels:
+      com.trevvos.mission: ${MISSION_ID:?}
+      com.trevvos.nonce: ${MISSION_NONCE:?}
+      com.trevvos.port-block: ${MISSION_PORT_BLOCK:?}
+    healthcheck:
+      # TCP on purpose: the temporary server used during initialization only listens on a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  pgdata:
+    labels:
+      com.trevvos.mission: ${MISSION_ID:?}
