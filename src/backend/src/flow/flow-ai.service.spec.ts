@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { aiLimit, type FlowAiUsageService } from "./flow-ai-usage.service.js";
-import { FlowAiService, sanitizeSuggestions } from "./flow-ai.service.js";
+import { boundedInput, FlowAiService, sanitizeSuggestions } from "./flow-ai.service.js";
 const usage = () => ({
   reserve: vi.fn(async () => "usage-id"),
   complete: vi.fn(async () => {}),
@@ -70,7 +70,7 @@ describe("Flow AI", () => {
         "session",
       ),
     ).resolves.toEqual({ suggestions: ["Leite"] });
-    expect(u.reserve).toHaveBeenCalledWith("user", "session", "gpt-4o-mini");
+    expect(u.reserve).toHaveBeenCalledWith("user", "session", "gpt-6-luna");
     expect(u.complete).toHaveBeenCalledWith("usage-id", true, {
       input: 90,
       output: 12,
@@ -93,6 +93,44 @@ describe("Flow AI", () => {
     u.reserve.mockRejectedValueOnce(new Error("limit"));
     await expect(service(u).suggest(dto, "u", "s")).rejects.toThrow("limit");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it("bounds output and disables reasoning only for the supported model", async () => {
+    vi.stubEnv("AI_SUGGESTIONS_ENABLED", "true");
+    vi.stubEnv("OPENAI_API_KEY", "fake-test-key");
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        bodies.push(JSON.parse(init.body));
+        return { ok: false, status: 500 };
+      }),
+    );
+    const dto = { title: "x", type: "task", locale: "pt-BR", existingItems: [] };
+    await expect(service().suggest(dto, "u", "s")).rejects.toThrow();
+    vi.stubEnv("AI_SUGGESTIONS_MODEL", "gpt-4o-mini");
+    await expect(service().suggest(dto, "u", "s")).rejects.toThrow();
+    expect(bodies[0]).toMatchObject({
+      model: "gpt-6-luna",
+      max_completion_tokens: 300,
+      reasoning_effort: "none",
+    });
+    expect(bodies[1]).toMatchObject({ max_completion_tokens: 300 });
+    expect(bodies[1]).not.toHaveProperty("reasoning_effort");
+  });
+  it("caps input bytes without trimming ordinary lists", () => {
+    const dto = (item: string) => ({
+      title: item,
+      type: "task",
+      locale: "pt-BR",
+      existingItems: Array.from({ length: 50 }, () => item),
+    });
+    const ordinary = dto("Comprar pão e maçã na feira ".repeat(5).slice(0, 120));
+    expect(JSON.parse(boundedInput(ordinary)).existingItems).toHaveLength(50);
+    for (const char of ["\u0001", "ꀀ", "🧿"]) {
+      const text = boundedInput(dto(char.repeat(120 / char.length)));
+      expect(Buffer.byteLength(text)).toBeLessThanOrEqual(8000);
+      expect(JSON.parse(text).existingItems.length).toBeGreaterThan(5);
+    }
   });
   it("never treats an invalid limit as unlimited", () => {
     expect(aiLimit(undefined, 20)).toBe(20);

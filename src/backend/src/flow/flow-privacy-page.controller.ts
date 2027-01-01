@@ -24,7 +24,7 @@ export class FlowPrivacyPageController {
 <li><strong>Conta:</strong> nome, e-mail e identificador da sua conta Google, recebidos no login, e registros de sessão.</li>
 <li><strong>Listas compartilhadas:</strong> títulos, itens, participantes, permissões e convites, armazenados em nossos servidores.</li>
 <li><strong>Listas locais:</strong> ficam no aparelho e não são sincronizadas com nossos servidores. O backup do Android pode copiá-las para a sua conta Google, conforme as configurações do aparelho.</li>
-<li><strong>Sugestões por IA:</strong> somente quando você toca em Sugerir itens, enviamos o título, o tipo e até 50 itens da lista à OpenAI para gerar sugestões. Isso vale também para listas locais. Não enviamos seu nome nem seu e-mail. Evite incluir dados sensíveis nessas listas.</li>
+<li><strong>Sugestões por IA:</strong> somente quando você toca em Sugerir itens, enviamos o título, o tipo e até 50 itens da lista à OpenAI para gerar sugestões. Isso vale também para listas locais. Não enviamos seu nome nem seu e-mail. Segundo a OpenAI, dados da API não são usados para treinar modelos por padrão e podem ficar em registros de segurança por até 30 dias. Evite incluir dados sensíveis nessas listas.</li>
 <li><strong>Uso da IA:</strong> registramos conta, data, modelo, resultado e quantidade de processamento para controlar limites. Não guardamos nesse registro o conteúdo da lista nem as sugestões.</li>
 </ul>
 <h2>Para que usamos</h2><p>Para autenticar você, manter e compartilhar suas listas, gerar sugestões a seu pedido, proteger o serviço e controlar custos. Não vendemos seus dados nem os usamos para publicidade.</p>
