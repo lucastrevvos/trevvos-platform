@@ -3,7 +3,9 @@
 ## Estado
 
 Proposto em 01/01/2027 na missão TREVVOS-AGENTS-003, fase 3. O proprietário aprovou a direção
-(PostgreSQL 17 em Docker por missão) na Issue #60. O desenho abaixo aguarda revisão independente.
+(PostgreSQL 17 em Docker por missão) na Issue #60. A primeira revisão independente pediu duas correções,
+incorporadas abaixo: prova de propriedade dos recursos e origem dos timeouts. O desenho aguarda nova
+revisão.
 
 Complementa o [ADR 0010](0010-isolated-test-database-and-postgresql-limits.md) e não o substitui.
 
@@ -24,19 +26,29 @@ enfraqueceria a proteção existente.
    `127.0.0.1`. Esse arquivo é gerado localmente, ignorado pelo Git e validado por completo: campo
    desconhecido, outra missão, outra worktree ou porta fora da faixa interrompem a operação.
 4. Antes de qualquer migration ou teste E2E, o guard confirma, nesta ordem:
-   - que o contexto do Docker é local;
-   - que há um único container do projeto, com identificador, imagem, volume e porta esperados;
+   - que não há variáveis `PG*` no ambiente, porque o driver as lê mesmo quando recebe uma URL;
+   - que o contexto do Docker é local; os comandos seguintes ficam presos a esse endereço;
+   - que volume, rede e container pertencem à missão (item 5), e que o container usa exatamente esse
+     volume, essa rede, a imagem e a porta esperadas;
    - por conexão TCP, que database, role e versão são os esperados e que o identificador aleatório da
      missão está gravado no próprio banco;
-   - que os timeouts do ADR 0010 estão em vigor, sem opções no driver.
-5. A role da aplicação é dona do database, mas não é superusuária. Os timeouts de 15 s, 5 s e 30 s são
+   - que os timeouts do ADR 0010 estão em vigor e que o PostgreSQL informa o database como origem
+     deles, e não a sessão.
+5. **Nome não prova propriedade.** Volume, rede e container levam o identificador aleatório da missão
+   em um label. O perfil procura colisões por nome exato e por label. Sem estado local, qualquer
+   recurso encontrado interrompe o `up`. Com estado, só é reutilizado o que tiver o identificador.
+   A conferência se repete depois da criação e antes de iniciar o PostgreSQL, porque o Docker devolve
+   sem erro um volume que já existe. Por isso volume e rede são criados pelo perfil, e não pelo
+   Compose, que os reutilizaria só pelo nome. Um banco sem marcador só é completado dentro de um
+   volume com propriedade comprovada.
+6. A role da aplicação é dona do database, mas não é superusuária. Os timeouts de 15 s, 5 s e 30 s são
    definidos no database, como o ADR 0010 determina.
-6. Processos filhos recebem só variáveis de sistema e as do perfil. Variáveis de banco, `PG*`,
+7. Processos filhos recebem só variáveis de sistema e as do perfil. Variáveis de banco, `PG*`,
    `DOCKER_HOST` e chaves de serviços não são repassadas. O E2E também recusa `src/backend/.env`.
-7. As portas saem de 200 blocos entre 21000 e 22999, abaixo das faixas dinâmicas do Windows. A escolha
+8. As portas saem de 200 blocos entre 21000 e 22999, abaixo das faixas dinâmicas do Windows. A escolha
    é feita sob uma trava do clone e respeita missões paradas. Uma porta já atribuída nunca é trocada
    automaticamente.
-8. Não há comando que apague dados. `cleanup` só imprime os comandos, que passam pela aprovação humana
+9. Não há comando que apague dados. `cleanup` só imprime os comandos, que passam pela aprovação humana
    já exigida para operações destrutivas.
 
 ## Consequências

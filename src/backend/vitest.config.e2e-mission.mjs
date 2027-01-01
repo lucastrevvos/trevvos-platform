@@ -9,7 +9,7 @@ import { BACKEND, verifyMissionDatabase } from '../../scripts/mission-env/guard.
 export default defineConfig(async () => {
   const mission = process.env.TREVVOS_MISSION;
   if (!mission) throw new Error('Set TREVVOS_MISSION through scripts/mission-env/cli.mjs e2e <mission>.');
-  const conflicting = Object.keys(process.env).filter((name) => /^(PG[A-Z]|(TEST_)?DATABASE_)/.test(name));
+  const conflicting = Object.keys(process.env).filter((name) => /^(TEST_)?DATABASE_/i.test(name));
   if (conflicting.length) throw new Error(`Remove database variables from the environment: ${conflicting.join(', ')}.`);
   // ConfigModule would read this file and could bring real credentials into the tests.
   if (existsSync(join(BACKEND, '.env'))) throw new Error('The mission profile does not run with src/backend/.env present.');

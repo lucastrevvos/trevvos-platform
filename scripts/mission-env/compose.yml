@@ -1,7 +1,10 @@
 # Disposable PostgreSQL for one mission. Use it through scripts/mission-env/cli.mjs, which sets every variable.
+# Volume and network are external on purpose: resources.mjs creates them and proves their ownership first.
+# Compose alone would silently reuse a volume with the same name from another project.
 services:
   postgres:
     image: postgres:17
+    container_name: ${MISSION_CONTAINER:?}
     restart: "no"
     environment:
       POSTGRES_USER: postgres
@@ -23,5 +26,10 @@ services:
 
 volumes:
   pgdata:
-    labels:
-      com.trevvos.mission: ${MISSION_ID:?}
+    external: true
+    name: ${MISSION_VOLUME:?}
+
+networks:
+  default:
+    external: true
+    name: ${MISSION_NETWORK:?}

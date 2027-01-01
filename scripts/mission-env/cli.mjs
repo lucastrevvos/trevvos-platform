@@ -10,9 +10,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
-  BACKEND, MissionError, PORTS, ROOT, STATE_FILE, TIMEOUTS, assertLocalDocker, describeMission, docker,
-  findResources, inspectContainer, parseMission, readState, systemEnvironment, verifyMissionDatabase,
+  BACKEND, MissionError, PORTS, ROOT, STATE_FILE, TIMEOUTS, describeMission, docker, parseMission, readState,
+  systemEnvironment, verifyMissionDatabase,
 } from './guard.mjs';
+import { assertNoCollision, ownedResources, provision } from './resources.mjs';
 
 const COMPOSE_FILE = fileURLToPath(new URL('./compose.yml', import.meta.url));
 const USAGE = `Usage: node scripts/mission-env/cli.mjs <command> <mission>
@@ -111,7 +112,7 @@ function redact(text, state) {
 }
 
 function compose(state, args) {
-  const { project, ports } = describeMission(state);
+  const { project, container, volume, network, ports } = describeMission(state);
   const result = docker(['compose', '-p', project, '-f', COMPOSE_FILE, ...args], {
     env: {
       ...systemEnvironment(),
@@ -121,6 +122,9 @@ function compose(state, args) {
       MISSION_ADMIN_PASSWORD: state.adminPassword,
       MISSION_DB_PORT: String(ports.database),
       MISSION_PORT_BLOCK: String(state.portBlock),
+      MISSION_CONTAINER: container,
+      MISSION_VOLUME: volume,
+      MISSION_NETWORK: network,
     },
   });
   if (result.status !== 0) {
@@ -143,6 +147,7 @@ function configureDatabase(containerId, state) {
   const { database, role, marker } = describeMission(state);
   const found = adminSql(containerId, state, `SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = '${database}';\nSELECT 'end';`);
   // The marker is written last, so an interrupted setup has an empty one and can be completed.
+  // This is safe only because provision() already proved that the volume belongs to this mission.
   if (![`${marker}\nend`, '\nend', 'end'].includes(found.replaceAll('\r', ''))) {
     throw new MissionError('The database belongs to another mission. Nothing was changed.');
   }
@@ -159,14 +164,10 @@ async function up(mission) {
   const gitDirectory = realpathSync.native(resolve(ROOT, git(['rev-parse', '--git-dir']).out));
   if (gitDirectory === commonDirectory()) throw new MissionError('Use a mission worktree, not the main checkout. See "create".');
   if (!git(['check-ignore', '-q', STATE_FILE]).ok) throw new MissionError('.mission/ is not ignored by Git.');
-  assertLocalDocker();
   const state = await withLock(async () => {
     let current = readState(mission);
     if (!current) {
-      const { project } = describeMission({ mission, nonce: '', portBlock: 0 });
-      if (Object.values(findResources(project)).some((items) => items.length)) {
-        throw new MissionError(`Docker already has resources for ${project}, but this worktree did not create them. Nothing was changed.`);
-      }
+      assertNoCollision(mission, docker);
       const secret = () => randomBytes(24).toString('hex');
       current = {
         mission, worktree: ROOT, portBlock: await choosePortBlock(mission),
@@ -176,15 +177,12 @@ async function up(mission) {
       // "wx" never overwrites an existing state.
       writeFileSync(STATE_FILE, `${JSON.stringify(current, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
     }
-    const { project, ports } = describeMission(current);
-    const exists = findResources(project).containers.length > 0;
-    const running = exists && inspectContainer(current, { running: false }).State.Running;
+    const { ports } = describeMission(current);
+    const running = ownedResources(current, docker).container?.State.Running;
     if (!running && !(await isPortFree(ports.database))) {
       throw new MissionError(`Port ${ports.database} is used by another process. Free it and repeat; the port is not changed automatically.`);
     }
-    // --no-recreate: repeating "up" must never replace an existing container.
-    if (!running) compose(current, ['up', '-d', '--no-recreate', '--wait', '--wait-timeout', '90']);
-    configureDatabase(inspectContainer(current).Id, current);
+    configureDatabase(provision(current, docker, (args) => compose(current, args)).Id, current);
     return current;
   });
   report(state);
@@ -242,21 +240,22 @@ function requireState(mission) {
 
 function stop(mission) {
   const state = requireState(mission);
-  assertLocalDocker();
-  inspectContainer(state, { running: false });
+  if (!ownedResources(state, docker).container) throw new MissionError('The mission has no container.');
   compose(state, ['stop']);
   console.log('Stopped. Data was kept; run "up" to start again.');
 }
 
 function cleanup(mission) {
   const state = requireState(mission);
-  assertLocalDocker();
-  const { volume, network } = describeMission(state);
-  const { Id } = inspectContainer(state, { running: false });
+  // Only proven resources are printed, so a foreign one never appears in a removal command.
+  const { container, volume, network } = ownedResources(state, docker);
+  const commands = [
+    container && `docker rm --force ${container.Id}`,
+    volume && `docker volume rm ${volume.Name}`,
+    network && `docker network rm ${network.Id}`,
+  ].filter(Boolean);
   console.log(`Nothing was removed. After human approval, these commands permanently delete this mission's data:
-  docker rm --force ${Id.slice(0, 12)}
-  docker volume rm ${volume}
-  docker network rm ${network}
+  ${commands.join('\n  ') || '(no Docker resources found)'}
 Then delete ${STATE_FILE}`);
 }
 

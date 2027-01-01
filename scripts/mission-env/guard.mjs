@@ -5,6 +5,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { requireRunning } from './resources.mjs';
 
 export const ROOT = realpathSync.native(fileURLToPath(new URL('../..', import.meta.url)));
 export const BACKEND = join(ROOT, 'src', 'backend');
@@ -51,6 +52,7 @@ export function describeMission(state) {
   const database = project.replaceAll('-', '_');
   return {
     project,
+    container: `${project}-postgres-1`,
     volume: `${project}_pgdata`,
     network: `${project}_default`,
     database,
@@ -101,62 +103,34 @@ export function databaseUrl(state) {
   return `postgresql://${role}:${state.password}@127.0.0.1:${ports.database}/${database}?sslmode=disable`;
 }
 
-export function docker(args, options = {}) {
-  const result = spawnSync('docker', args, {
-    encoding: 'utf8', windowsHide: true, timeout: 120_000, env: systemEnvironment(), ...options,
-  });
+let localHost;
+
+function runDocker(args, { env = systemEnvironment(), ...options } = {}) {
+  const result = spawnSync('docker', args, { encoding: 'utf8', windowsHide: true, timeout: 120_000, env, ...options });
   if (result.error) throw new MissionError('Docker is not available. Start Docker and try again.');
   return result;
 }
 
-function dockerLines(args) {
-  const result = docker(args);
-  if (result.status !== 0) throw new MissionError('Docker did not answer a read-only query.');
-  return result.stdout.split(/\r?\n/).filter(Boolean);
+/** Accepts only a local endpoint: a remote context would create resources on another machine. */
+export function parseDockerHost(result) {
+  const host = result.status === 0 ? result.stdout.trim() : '';
+  if (!/^(npipe|unix):\/\/\S+$/.test(host)) throw new MissionError('The active Docker context is not local.');
+  return host;
 }
 
-/** A remote Docker context would create resources on another machine. */
-export function assertLocalDocker() {
-  const [host = ''] = dockerLines(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']);
-  if (!/^(npipe|unix):\/\//.test(host)) throw new MissionError('The active Docker context is not local.');
+/** Runs Docker on the endpoint checked by the first call, even if the active context changes later. */
+export function docker(args, { env = systemEnvironment(), ...options } = {}) {
+  localHost ??= parseDockerHost(runDocker(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']));
+  return runDocker(args, { ...options, env: { ...env, DOCKER_HOST: localHost } });
 }
 
-export function findResources(project) {
-  const filter = ['--filter', `label=com.docker.compose.project=${project}`];
-  return {
-    containers: dockerLines(['ps', '-a', '-q', '--no-trunc', ...filter]),
-    volumes: dockerLines(['volume', 'ls', '-q', ...filter]),
-    networks: dockerLines(['network', 'ls', '-q', ...filter]),
-  };
-}
-
-/** Pure check of `docker inspect` output, so that every mismatch can be tested offline. */
-export function assertContainer(info, state, { running = true } = {}) {
-  const expected = describeMission(state);
-  const fail = (reason) => {
-    throw new MissionError(`The container does not match this mission (${reason}). Nothing was changed.`);
-  };
-  const labels = info?.Config?.Labels ?? {};
-  if (labels['com.docker.compose.project'] !== expected.project) fail('project');
-  if (labels['com.trevvos.mission'] !== state.mission || labels['com.trevvos.nonce'] !== state.nonce) fail('identity');
-  if (info.Config.Image !== 'postgres:17') fail('image');
-  const binding = JSON.stringify({ '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: String(expected.ports.database) }] });
-  if (JSON.stringify(info.HostConfig?.PortBindings) !== binding) fail('port binding');
-  const mounts = info.Mounts ?? [];
-  if (mounts.length !== 1 || mounts[0].Type !== 'volume' || mounts[0].Name !== expected.volume) fail('volume');
-  if (running) {
-    if (!info.State?.Running) fail('not running');
-    if (JSON.stringify(info.NetworkSettings?.Ports) !== binding) fail('published port');
-  }
-}
-
-export function inspectContainer(state, options) {
-  const { project } = describeMission(state);
-  const { containers } = findResources(project);
-  if (containers.length !== 1) throw new MissionError(`Expected one container for ${project}, found ${containers.length}. Run "up" first.`);
-  const [info] = JSON.parse(dockerLines(['inspect', containers[0]]).join('\n'));
-  assertContainer(info, state, options);
-  return info;
+/**
+ * The pg driver reads PG* variables even when a URL is given. PGOPTIONS could hide missing
+ * database limits from this check, while dbmate and the tests would run without them.
+ */
+export function assertCleanEnvironment(source = process.env) {
+  const names = Object.keys(source).filter((name) => /^(PG|NODE_PG)/i.test(name));
+  if (names.length) throw new MissionError(`Remove PostgreSQL variables from the environment: ${names.sort().join(', ')}.`);
 }
 
 export function assertDatabase(row, state) {
@@ -166,19 +140,20 @@ export function assertDatabase(row, state) {
     row.superuser === false && Math.floor(Number(row.version) / 10000) === 17;
   if (!matches) throw new MissionError('The database on the mission port is not the mission database. Nothing was changed.');
   for (const [name, value] of Object.entries(TIMEOUTS)) {
-    if (Number(row[name]) !== value) throw new MissionError(`The effective ${name} is not the one required by ADR 0010.`);
+    // The source proves that the limit is stored in the database and not set only for this session.
+    if (Number(row[name]) !== value || row[`${name}_source`] !== 'database') throw new MissionError(`The effective ${name} is not the one required by ADR 0010.`);
   }
 }
 
 /**
- * Validates state, container and live database, in this order, before any operation.
+ * Validates environment, state, Docker resources and live database, in this order, before any operation.
  * @returns the only URL that mission operations may use.
  */
 export async function verifyMissionDatabase(mission) {
+  assertCleanEnvironment();
   const state = readState(mission);
   if (!state) throw new MissionError('This worktree has no mission environment. Run "up" first.');
-  assertLocalDocker();
-  inspectContainer(state);
+  requireRunning(state, docker);
   const url = databaseUrl(state);
   let Client;
   try {
@@ -193,7 +168,8 @@ export async function verifyMissionDatabase(mission) {
   try {
     await client.connect();
     const settings = Object.keys(TIMEOUTS)
-      .map((name) => `(SELECT setting FROM pg_settings WHERE name = '${name}') AS ${name}`);
+      .flatMap((name) => [['setting', name], ['source', `${name}_source`]]
+        .map(([column, alias]) => `(SELECT ${column} FROM pg_settings WHERE name = '${name}') AS ${alias}`));
     ({ rows: [row] } = await client.query(`
       SELECT current_database() AS database, current_user AS role, r.rolsuper AS superuser,
              shobj_description(d.oid, 'pg_database') AS marker,
