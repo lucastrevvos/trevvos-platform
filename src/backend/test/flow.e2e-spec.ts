@@ -113,6 +113,20 @@ describe("Flow HTTP contract (isolated test database)", () => {
       .set("Authorization", ownerAuth)
       .send({ role: "EDITOR", maxUses: 1 })
       .expect(201);
+    expect(invite.body.webLink).toContain("/flow/invite/" + invite.body.token);
+    expect(invite.body.inviteUrl).toBe(invite.body.webLink);
+    await http
+      .get("/flow/invite/" + invite.body.token)
+      .expect(200)
+      .expect("Cache-Control", "no-store")
+      .expect("Referrer-Policy", "no-referrer")
+      .expect("X-Robots-Tag", "noindex, nofollow")
+      .expect("Content-Security-Policy", /default-src 'none'/)
+      .expect((response) => {
+        expect(response.text).toContain("todolistrevvos://todo/invite/" + invite.body.token);
+        expect(response.text).not.toContain("Compras");
+      });
+    await http.get("/flow/invite/invalid").expect(404);
     const join = "/v1/todo/invites/" + invite.body.token + "/join";
     await http.post(join).set("Authorization", editorAuth).expect(201);
     await http.post(join).set("Authorization", editorAuth).expect(201);
@@ -195,6 +209,7 @@ describe("Flow HTTP contract (isolated test database)", () => {
       .expect(200)
       .expect("Content-Type", /html/)
       .expect("Cache-Control", "no-store")
+      .expect("Content-Security-Policy", /img-src data:/)
       .expect(/Excluir conta do Trevvos Flow/);
     await http
       .post(root + "/account/delete")
