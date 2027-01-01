@@ -9,6 +9,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import {
   checkFlowSession,
+  FLOW_ACCOUNT_LOCK_SQL,
   FLOW_SESSION_SQL,
   type FlowSessionRow,
 } from "./flow-session-state.js";
@@ -75,10 +76,7 @@ export class FlowService {
     );
   }
   private async lockAccount(tx: PoolClient, userId: string) {
-    await tx.query(
-      "SELECT pg_advisory_xact_lock(hashtextextended($1, 741003))",
-      [userId],
-    );
+    await tx.query(FLOW_ACCOUNT_LOCK_SQL, [userId]);
   }
   private async activeSession(
     tx: PoolClient,
@@ -137,6 +135,11 @@ export class FlowService {
         // FK cascades memberships and nulls last-editor attribution on third-party items.
         await tx.query("DELETE FROM trevvos_todo.guests WHERE id=$1", [guest]);
       }
+      // Keep anonymous rows so deleting the account does not reset the global AI budget.
+      await tx.query(
+        "UPDATE trevvos_todo.ai_usage SET user_id=NULL WHERE user_id=$1",
+        [userId],
+      );
       const cutoff = (
         await tx.query<{ deleted_at: Date }>(
           `INSERT INTO trevvos_todo.account_deletions(user_id,deleted_at)

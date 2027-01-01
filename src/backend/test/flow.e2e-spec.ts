@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../src/app.module.js";
 import { DatabaseService } from "../src/database/database.service.js";
+import { FlowAiUsageService } from "../src/flow/flow-ai-usage.service.js";
 import { AccessTokenService } from "../src/identity/auth/access-token.service.js";
 describe("Flow HTTP contract (isolated test database)", () => {
   let app: INestApplication;
@@ -12,7 +13,13 @@ describe("Flow HTTP contract (isolated test database)", () => {
     editor = randomUUID(),
     viewer = randomUUID(),
     stranger = randomUUID(),
-    user = randomUUID();
+    user = randomUUID(),
+    aiUser = randomUUID(),
+    aiOther = randomUUID();
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
   beforeAll(async () => {
     const mod = await Test.createTestingModule({
       imports: [AppModule],
@@ -20,7 +27,7 @@ describe("Flow HTTP contract (isolated test database)", () => {
     app = mod.createNestApplication();
     await app.init();
     const db = app.get(DatabaseService);
-    for (const id of [owner, editor, viewer, stranger, user]) {
+    for (const id of [owner, editor, viewer, stranger, user, aiUser, aiOther]) {
       await db.query("INSERT INTO identity.users(id) VALUES ($1)", [id]);
     }
   });
@@ -31,7 +38,7 @@ describe("Flow HTTP contract (isolated test database)", () => {
       await db.transaction(async (tx) => {
         const linked = await tx.query<{ guest_id: string }>(
           "DELETE FROM trevvos_todo.account_links WHERE user_id=ANY($1::uuid[]) RETURNING guest_id",
-          [[owner, editor, viewer, stranger, user]],
+          [[owner, editor, viewer, stranger, user, aiUser, aiOther]],
         );
         const guests = [
           owner,
@@ -50,18 +57,18 @@ describe("Flow HTTP contract (isolated test database)", () => {
         );
         await tx.query(
           "DELETE FROM identity.refresh_tokens WHERE session_id IN (SELECT id FROM identity.sessions WHERE user_id=ANY($1::uuid[]))",
-          [[owner, editor, viewer, stranger, user]],
+          [[owner, editor, viewer, stranger, user, aiUser, aiOther]],
         );
         await tx.query(
           "DELETE FROM identity.sessions WHERE user_id=ANY($1::uuid[])",
-          [[owner, editor, viewer, stranger, user]],
+          [[owner, editor, viewer, stranger, user, aiUser, aiOther]],
         );
         await tx.query(
           "DELETE FROM trevvos_todo.account_deletions WHERE user_id=ANY($1::uuid[])",
-          [[owner, editor, viewer, stranger, user]],
+          [[owner, editor, viewer, stranger, user, aiUser, aiOther]],
         );
         await tx.query("DELETE FROM identity.users WHERE id=ANY($1::uuid[])", [
-          [owner, editor, viewer, stranger, user],
+          [owner, editor, viewer, stranger, user, aiUser, aiOther],
         ]);
       });
     } finally {
@@ -339,5 +346,101 @@ describe("Flow HTTP contract (isolated test database)", () => {
       .get(root + "/shared-lists")
       .set("Authorization", oldSecondDevice)
       .expect(410);
+  });
+  it("serves a public privacy policy linked to account deletion", async () => {
+    await request(app.getHttpServer())
+      .get("/flow/privacy")
+      .expect(200)
+      .expect("Content-Type", /html/)
+      .expect("Content-Security-Policy", /default-src 'none'/)
+      .expect(/Política de Privacidade do Trevvos Flow/)
+      .expect(/href="\/flow\/account-deletion"/);
+  });
+  it("enforces persistent AI limits under concurrency and anonymizes usage on deletion", async () => {
+    const http = request(app.getHttpServer());
+    const db = app.get(DatabaseService),
+      tokens = app.get(AccessTokenService),
+      usage = app.get(FlowAiUsageService);
+    await db.query("DELETE FROM trevvos_todo.ai_usage");
+    const session = async (id: string) => {
+      const sid = randomUUID();
+      await db.query(
+        "INSERT INTO identity.sessions(id,user_id,expires_at) VALUES ($1,$2,now()+interval '1 hour')",
+        [sid, id],
+      );
+      return sid;
+    };
+    const sid = await session(aiUser),
+      otherSid = await session(aiOther);
+    const auth = "Bearer " + (await tokens.issue(aiUser, sid));
+    vi.stubEnv("AI_SUGGESTIONS_ENABLED", "true");
+    vi.stubEnv("OPENAI_API_KEY", "fake-test-key");
+    vi.stubEnv("AI_SUGGESTIONS_DAILY_USER_LIMIT", "3");
+    vi.stubEnv("AI_SUGGESTIONS_DAILY_GLOBAL_LIMIT", "4");
+    const provider = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        usage: { prompt_tokens: 80, completion_tokens: 9 },
+        choices: [{ message: { content: '{"suggestions":["Ovos"]}' } }],
+      }),
+    }));
+    vi.stubGlobal("fetch", provider);
+    const body = {
+      title: "Compras",
+      type: "shopping",
+      locale: "pt-BR",
+      existingItems: [],
+    };
+    const suggest = () =>
+      http
+        .post("/ai/suggestions/list-items")
+        .set("Authorization", auth)
+        .send(body);
+    await suggest().expect(201, { suggestions: ["Ovos"] });
+    const row = (
+      await db.query("SELECT * FROM trevvos_todo.ai_usage WHERE user_id=$1", [
+        aiUser,
+      ])
+    ).rows[0];
+    expect(row).toMatchObject({
+      status: "SUCCEEDED",
+      input_tokens: 80,
+      output_tokens: 9,
+    });
+    expect(JSON.stringify(row)).not.toMatch(/Compras|Ovos/);
+    const burst = await Promise.allSettled(
+      Array.from({ length: 6 }, () => usage.reserve(aiUser, sid, "test")),
+    );
+    expect(burst.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+    const denied = await suggest().expect(429);
+    expect(denied.body.code).toBe("AI_USER_LIMIT");
+    expect(provider).toHaveBeenCalledTimes(1);
+    await usage.reserve(aiOther, otherSid, "test");
+    await expect(
+      usage.reserve(aiOther, otherSid, "test"),
+    ).rejects.toMatchObject({ status: 503 });
+    await http
+      .post("/v1/todo/account/delete")
+      .set("Authorization", auth)
+      .send({ confirmation: "DELETE_FLOW_ACCOUNT" })
+      .expect(201);
+    const after = (
+      await db.query<{ linked: number; total: number }>(
+        "SELECT count(*) FILTER (WHERE user_id=$1)::int AS linked, count(*)::int AS total FROM trevvos_todo.ai_usage",
+        [aiUser],
+      )
+    ).rows[0];
+    expect(after).toEqual({ linked: 0, total: 4 });
+    await expect(usage.reserve(aiUser, sid, "test")).rejects.toMatchObject({
+      status: 410,
+    });
+    await db.query(
+      "UPDATE trevvos_todo.ai_usage SET created_at=now()-interval '91 days'",
+    );
+    await usage.reserve(aiOther, otherSid, "test");
+    expect(
+      (await db.query("SELECT 1 FROM trevvos_todo.ai_usage")).rowCount,
+    ).toBe(1);
+    await db.query("DELETE FROM trevvos_todo.ai_usage");
   });
 });

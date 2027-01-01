@@ -3,11 +3,14 @@ import {
   Controller,
   Header,
   Post,
+  Req,
+  UnauthorizedException,
   UseGuards,
   UsePipes,
   ValidationPipe,
 } from "@nestjs/common";
 import { ThrottlerGuard } from "@nestjs/throttler";
+import { type AuthenticatedRequest } from "../identity/auth/authentication.guard.js";
 import { FlowSessionGuard } from "./flow-session.guard.js";
 import { FlowAiService } from "./flow-ai.service.js";
 import { SuggestItemsDto } from "./flow.dto.js";
@@ -25,7 +28,8 @@ export class FlowAiController {
   @Post("list-items")
   @Header("Cache-Control", "no-store")
   @UseGuards(ThrottlerGuard)
-  suggest(@Body() dto: SuggestItemsDto) {
-    return this.ai.suggest(dto);
+  suggest(@Req() req: AuthenticatedRequest, @Body() dto: SuggestItemsDto) {
+    if (!req.auth) throw new UnauthorizedException();
+    return this.ai.suggest(dto, req.auth.userId, req.auth.sessionId);
   }
 }
