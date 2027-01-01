@@ -8,9 +8,11 @@ import {
   ValidationPipe,
 } from "@nestjs/common";
 import { ThrottlerGuard } from "@nestjs/throttler";
+import { FlowSessionGuard } from "./flow-session.guard.js";
 import { FlowAiService } from "./flow-ai.service.js";
 import { SuggestItemsDto } from "./flow.dto.js";
 @Controller("ai/suggestions")
+@UseGuards(FlowSessionGuard)
 @UsePipes(
   new ValidationPipe({
     whitelist: true,

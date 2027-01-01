@@ -4,7 +4,6 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from "@nestjs/common";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
@@ -68,15 +67,6 @@ export class FlowService {
       `UPDATE trevvos_todo.lists SET updated_at=${utc} WHERE id=$1`,
       [id],
     );
-  }
-  async legacyGuest(id: string) {
-    // Authenticated account IDs must not work as legacy bearer credentials.
-    const result = await this.db.query(
-      "SELECT 1 FROM trevvos_todo.account_links WHERE guest_id=$1",
-      [id],
-    );
-    if (result.rowCount) throw new UnauthorizedException();
-    return id;
   }
   async accountGuest(userId: string) {
     return this.db.transaction(async (tx) => {
