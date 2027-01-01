@@ -1,5 +1,9 @@
 import { GoneException, UnauthorizedException } from "@nestjs/common";
 
+// Serializes account creation, deletion and AI reservations for one identity.
+export const FLOW_ACCOUNT_LOCK_SQL =
+  "SELECT pg_advisory_xact_lock(hashtextextended($1, 741003))";
+
 export const FLOW_SESSION_SQL = `
   SELECT s.created_at, d.deleted_at,
     COALESCE(s.created_at <= d.deleted_at, false) AS deleted

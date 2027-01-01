@@ -10,6 +10,8 @@ import { FlowSessionGuard } from "./flow-session.guard.js";
 import { FlowService } from "./flow.service.js";
 import { FlowAiController } from "./flow-ai.controller.js";
 import { FlowAiService } from "./flow-ai.service.js";
+import { FlowAiUsageService } from "./flow-ai-usage.service.js";
+import { FlowPrivacyPageController } from "./flow-privacy-page.controller.js";
 @Module({
   imports: [
     ConfigModule,
@@ -17,7 +19,7 @@ import { FlowAiService } from "./flow-ai.service.js";
     IdentityModule,
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 3 }]),
   ],
-  controllers: [FlowController, FlowAiController, FlowDeletionPageController, FlowInvitePageController],
-  providers: [FlowService, FlowAiService, FlowSessionGuard],
+  controllers: [FlowController, FlowAiController, FlowDeletionPageController, FlowInvitePageController, FlowPrivacyPageController],
+  providers: [FlowService, FlowAiService, FlowAiUsageService, FlowSessionGuard],
 })
 export class FlowModule {}
