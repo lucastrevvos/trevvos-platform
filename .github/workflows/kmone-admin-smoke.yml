@@ -1,0 +1,35 @@
+name: KM One Admin HTTPS
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        type: choice
+        options: [dev, prod]
+        description: Environment to check
+        required: true
+permissions: {}
+jobs:
+  https:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify public HTTPS, session boundaries and login availability
+        env:
+          STAGE: ${{ inputs.stage }}
+        run: |
+          case "$STAGE" in
+            dev) host=https://ca-trevvos-admin-br-dev.victorioussky-f1793df2.brazilsouth.azurecontainerapps.io ;;
+            prod) host=https://admin.trevvos.com.br ;;
+            *) exit 2 ;;
+          esac
+          curl --retry 2 --max-time 45 -fsS "$host/health" | jq -e '.status == "ok"' >/dev/null
+          check() {
+            code=$(curl -sS -w '%{http_code}' -o /dev/null --max-time 55 -H "Origin: $1" -H "Content-Type: application/json" -d "{\"action\":\"$2\"}" "$host/api/admin")
+            echo "$2 $code expected $3"
+            [[ "$code" == "$3" ]]
+          }
+          check https://example.invalid drivers 403
+          check "$host" drivers 401
+          check "$host" finance 403
+          check "$host" challenge 200
