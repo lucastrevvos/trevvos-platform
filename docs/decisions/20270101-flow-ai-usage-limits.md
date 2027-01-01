@@ -15,6 +15,8 @@ mais de 4 mil pedidos por dia por IP. Não havia registro de consumo nem motivo 
   tokens e datas. Nunca título, itens, prompt ou resposta.
 - Cada tentativa é reservada no banco **antes** da chamada ao provedor, sob lock. Falhas também
   contam, para que erros repetidos não furem o orçamento.
+- O lock e a contagem ficam no PostgreSQL, então valem para todas as réplicas da API.
+- A conexão com o banco é liberada antes da chamada à OpenAI; lentidão dela não ocupa o pool.
 - Janela móvel de 24 h: `AI_SUGGESTIONS_DAILY_USER_LIMIT` (20) e
   `AI_SUGGESTIONS_DAILY_GLOBAL_LIMIT` (500). Valor ausente ou inválido usa o padrão; `0` bloqueia.
 - Limite da conta responde 429 `AI_USER_LIMIT`; limite global responde 503 `AI_GLOBAL_LIMIT`.
@@ -26,27 +28,26 @@ mais de 4 mil pedidos por dia por IP. Não havia registro de consumo nem motivo 
 
 ## Modelo e custo
 
-A OpenAI desliga o `gpt-4o-mini` em **14/01/2027** e indica `gpt-6-luna`
-([fonte](https://developers.openai.com/api/docs/deprecations)). O padrão passa a ser `gpt-6-luna`,
-com `reasoning_effort: none` e `max_completion_tokens: 300`. Trocar só a variável numa imagem
-antiga pode falhar: ela envia `max_tokens`, que modelos de raciocínio podem recusar.
+**Decisão de Lucas (01/01/2027): manter `gpt-4o-mini`.** A OpenAI lista o desligamento desse modelo
+em **14/01/2027** e indica `gpt-6-luna`
+([fonte](https://developers.openai.com/api/docs/deprecations)). O código aceita os dois. Quando a
+troca for aprovada, basta mudar `AI_SUGGESTIONS_MODEL`. Se o modelo sair do ar antes, só as
+sugestões falham (502); as listas continuam funcionando.
 
 A entrada é cortada em 8.000 bytes, retirando os últimos itens. Antes, 50 itens com caracteres
 incomuns passavam de 18 mil tokens. Listas comuns cabem inteiras.
 
-Preços por milhão de tokens em 01/01/2027: entrada US$ 0,10 e saída US$ 0,50
-([fonte](https://developers.openai.com/api/docs/models/gpt-6-luna)). Máximo de 15 mil pedidos por mês
-(500 por dia):
+Preços por milhão de tokens em 01/01/2027: `gpt-4o-mini` US$ 0,15 de entrada e US$ 0,60 de saída;
+`gpt-6-luna` US$ 0,10 e US$ 0,50. Teto de 15 mil pedidos por mês (500 por dia):
 
-| Cenário | Entrada | Saída | Por pedido | Teto mensal |
+| Cenário | Entrada | Saída | `gpt-4o-mini` por mês | `gpt-6-luna` por mês |
 | --- | --- | --- | --- | --- |
-| Lista comum, 10 itens | 114 | 44 | US$ 0,00003 | US$ 0,50 |
-| 50 itens longos, saída máxima | 1.237 | 300 | US$ 0,00027 | US$ 4,11 |
-| Pior caso técnico | 8.100 | 300 | US$ 0,00096 | US$ 14,40 |
+| Lista comum, 10 itens | 114 | 44 | US$ 0,65 | US$ 0,50 |
+| 50 itens longos, saída máxima | 1.237 | 300 | US$ 5,48 | US$ 4,11 |
+| Pior caso técnico | 8.100 | 300 | US$ 20,93 | US$ 14,40 |
 
-Entrada medida com o tokenizador `o200k_base`; o do Luna pode variar. Saída comum estimada a partir
-de sete itens. Uma conta no limite de 20 por dia custa no máximo US$ 0,58 por mês. Não inclui
-impostos nem câmbio. **Ainda não é consumo medido:** os dados reais vêm desta consulta:
+Entrada calculada com o tokenizador `o200k_base`; saída comum estimada. Não inclui impostos nem
+câmbio. O consumo real vem desta consulta, somente leitura:
 
 ```sql
 SELECT model, status, count(*), avg(input_tokens)::int AS entrada, avg(output_tokens)::int AS saida,

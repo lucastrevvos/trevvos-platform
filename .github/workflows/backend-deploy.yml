@@ -18,7 +18,7 @@ env:
 jobs:
   validate:
     name: Validate release
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/flow-004-homologation'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/flow-004-homologation' || github.ref == 'refs/heads/feat/flow-005-production-readiness' || github.ref == 'refs/heads/feat/flow-006-account-deletion'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -90,7 +90,7 @@ jobs:
   deploy:
     name: Deploy to Azure
     needs: publish
-    # FLOW-004 may publish an immutable image, never deploy via this workflow.
+    # FLOW branches may publish an immutable image, never deploy via this workflow.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15

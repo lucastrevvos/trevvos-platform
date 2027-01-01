@@ -56,7 +56,7 @@ export class FlowAiService {
       throw new ServiceUnavailableException(
         "AI suggestions are not configured",
       );
-    const model = process.env.AI_SUGGESTIONS_MODEL || "gpt-6-luna";
+    const model = process.env.AI_SUGGESTIONS_MODEL || "gpt-4o-mini";
     const usageId = await this.usage.reserve(userId, sessionId, model);
     const tokens: AiTokens = { input: null, output: null };
     let succeeded = false;

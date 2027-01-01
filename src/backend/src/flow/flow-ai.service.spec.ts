@@ -70,7 +70,7 @@ describe("Flow AI", () => {
         "session",
       ),
     ).resolves.toEqual({ suggestions: ["Leite"] });
-    expect(u.reserve).toHaveBeenCalledWith("user", "session", "gpt-6-luna");
+    expect(u.reserve).toHaveBeenCalledWith("user", "session", "gpt-4o-mini");
     expect(u.complete).toHaveBeenCalledWith("usage-id", true, {
       input: 90,
       output: 12,
@@ -106,15 +106,19 @@ describe("Flow AI", () => {
       }),
     );
     const dto = { title: "x", type: "task", locale: "pt-BR", existingItems: [] };
+    vi.stubEnv("AI_SUGGESTIONS_MODEL", "gpt-6-luna");
     await expect(service().suggest(dto, "u", "s")).rejects.toThrow();
-    vi.stubEnv("AI_SUGGESTIONS_MODEL", "gpt-4o-mini");
+    vi.stubEnv("AI_SUGGESTIONS_MODEL", "");
     await expect(service().suggest(dto, "u", "s")).rejects.toThrow();
     expect(bodies[0]).toMatchObject({
       model: "gpt-6-luna",
       max_completion_tokens: 300,
       reasoning_effort: "none",
     });
-    expect(bodies[1]).toMatchObject({ max_completion_tokens: 300 });
+    expect(bodies[1]).toMatchObject({
+      model: "gpt-4o-mini",
+      max_completion_tokens: 300,
+    });
     expect(bodies[1]).not.toHaveProperty("reasoning_effort");
   });
   it("caps input bytes without trimming ordinary lists", () => {

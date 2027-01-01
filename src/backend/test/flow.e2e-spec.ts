@@ -443,4 +443,99 @@ describe("Flow HTTP contract (isolated test database)", () => {
     ).toBe(1);
     await db.query("DELETE FROM trevvos_todo.ai_usage");
   });
+  it("shares AI limits between backend replicas", async () => {
+    const replica = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    try {
+      const db = app.get(DatabaseService);
+      expect(replica.get(DatabaseService)).not.toBe(db);
+      await db.query("DELETE FROM trevvos_todo.ai_usage");
+      const session = async (id: string) => {
+        const sid = randomUUID();
+        await db.query(
+          "INSERT INTO identity.sessions(id,user_id,expires_at) VALUES ($1,$2,now()+interval '1 hour')",
+          [sid, id],
+        );
+        return sid;
+      };
+      const a = await session(aiOther),
+        b = await session(owner);
+      vi.stubEnv("AI_SUGGESTIONS_DAILY_USER_LIMIT", "5");
+      vi.stubEnv("AI_SUGGESTIONS_DAILY_GLOBAL_LIMIT", "7");
+      const services = [
+        app.get(FlowAiUsageService),
+        replica.get(FlowAiUsageService),
+      ];
+      const burst = async (user: string, sid: string) =>
+        (
+          await Promise.allSettled(
+            Array.from({ length: 12 }, (_, n) =>
+              services[n % 2].reserve(user, sid, "test"),
+            ),
+          )
+        ).filter((r) => r.status === "fulfilled").length;
+      expect(await burst(aiOther, a)).toBe(5);
+      expect(await burst(owner, b)).toBe(2);
+      expect(
+        (await db.query("SELECT 1 FROM trevvos_todo.ai_usage")).rowCount,
+      ).toBe(7);
+      await db.query("DELETE FROM trevvos_todo.ai_usage");
+    } finally {
+      await replica.close();
+    }
+  });
+  it("keeps lists working while the AI provider hangs and fails", async () => {
+    const http = request(app.getHttpServer());
+    const db = app.get(DatabaseService);
+    const sid = randomUUID();
+    await db.query(
+      "INSERT INTO identity.sessions(id,user_id,expires_at) VALUES ($1,$2,now()+interval '1 hour')",
+      [sid, aiOther],
+    );
+    const auth =
+      "Bearer " + (await app.get(AccessTokenService).issue(aiOther, sid));
+    vi.stubEnv("AI_SUGGESTIONS_ENABLED", "true");
+    vi.stubEnv("OPENAI_API_KEY", "fake-test-key");
+    let fail!: (error: Error) => void;
+    let called!: () => void;
+    const started = new Promise<void>((resolve) => (called = resolve));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => {
+        called();
+        return new Promise((_, reject) => (fail = reject));
+      }),
+    );
+    const pending = http
+      .post("/ai/suggestions/list-items")
+      .set("Authorization", auth)
+      .send({ title: "x", type: "task", locale: "pt-BR", existingItems: [] })
+      .then((response) => response);
+    await started;
+    const root = "/v1/todo/shared-lists";
+    const lists = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        http.post(root).set("Authorization", auth).send({ title: "Lista" }),
+      ),
+    );
+    expect(lists.map((r) => r.status)).toEqual(Array(8).fill(201));
+    await http
+      .post(root + "/" + lists[0].body.id + "/items")
+      .set("Authorization", auth)
+      .send({ text: "Item" })
+      .expect(201);
+    fail(new Error("provider down"));
+    expect((await pending).status).toBe(502);
+    expect(
+      (
+        await db.query<{ status: string }>(
+          "SELECT status FROM trevvos_todo.ai_usage WHERE user_id=$1",
+          [aiOther],
+        )
+      ).rows,
+    ).toEqual([{ status: "FAILED" }]);
+    await http.get(root).set("Authorization", auth).expect(200);
+    await db.query("DELETE FROM trevvos_todo.ai_usage");
+  });
 });

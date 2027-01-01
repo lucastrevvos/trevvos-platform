@@ -36,9 +36,7 @@ Ordem: #48, #50, #52, #54, FLOW-005. Retargetar cada PR para `main` após o ante
 ### 2. Dev 🔒
 
 O Backend Deploy a partir de `main` publica a imagem **e atualiza a dev**. Antes dele, aplicar
-`20270101150000_flow_ai_usage.sql` no banco dev e trocar lá `AI_SUGGESTIONS_MODEL` para
-`gpt-6-luna` junto com a imagem. **Prazo: 14/01/2027**, quando o `gpt-4o-mini` é desligado e a IA da
-dev para. Depois, testar IA, limite e exclusão.
+`20270101150000_flow_ai_usage.sql` no banco dev. Depois, testar IA, limite e exclusão.
 Anotar o digest da imagem: é o mesmo que vai para produção.
 
 ### 3. Banco de produção 🔒
@@ -59,12 +57,12 @@ Anotar o digest da imagem: é o mesmo que vai para produção.
 
 ### 4. API de produção 🔒
 
-Usar chave OpenAI exclusiva de produção: projeto próprio, em Limits definir US$ 15 por mês e ligar
+Usar chave OpenAI exclusiva de produção: projeto próprio, em Limits definir US$ 25 por mês e ligar
 **Enforce a hard limit** (sem isso o limite só avisa). Cadastrar o secret pelo
 portal para não gravá-lo no histórico do terminal: nome `openai-api-key`. Depois:
 
 ```
-az containerapp update -g rg-trevvos-prod -n ca-trevvos-api-br-prod --image ghcr.io/lucastrevvos/trevvos-api@sha256:<DIGEST> --set-env-vars FLOW_PUBLIC_ORIGIN=https://<DOMINIO> AI_SUGGESTIONS_ENABLED=true AI_SUGGESTIONS_MODEL=gpt-6-luna AI_SUGGESTIONS_DAILY_USER_LIMIT=20 AI_SUGGESTIONS_DAILY_GLOBAL_LIMIT=500 OPENAI_API_KEY=secretref:openai-api-key
+az containerapp update -g rg-trevvos-prod -n ca-trevvos-api-br-prod --image ghcr.io/lucastrevvos/trevvos-api@sha256:<DIGEST> --set-env-vars FLOW_PUBLIC_ORIGIN=https://<DOMINIO> AI_SUGGESTIONS_ENABLED=true AI_SUGGESTIONS_MODEL=gpt-4o-mini AI_SUGGESTIONS_DAILY_USER_LIMIT=20 AI_SUGGESTIONS_DAILY_GLOBAL_LIMIT=500 OPENAI_API_KEY=secretref:openai-api-key
 ```
 
 Smoke: `/health` 200; `/flow/privacy` 200; `/flow/account-deletion` 200; `/v1/todo/shared-lists` e
