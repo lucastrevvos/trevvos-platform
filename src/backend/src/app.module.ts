@@ -1,3 +1,4 @@
+import { FlowModule } from './flow/flow.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
@@ -26,6 +27,7 @@ import { CommerceModule } from './commerce/commerce.module.js';
     RecordsModule,
     CommerceModule,
     AdminModule,
+    FlowModule,
   ],
   controllers: [AppController],
   providers: [AppService],
