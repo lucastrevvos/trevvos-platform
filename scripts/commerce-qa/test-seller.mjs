@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { MissionError, ROOT, systemEnvironment } from '../mission-env/guard.mjs';
 import {
-  CALLBACK, PORTS, askSecret, assertFreePort, assertPrivateHost, callbackHandler, certificate, listenCallback,
-  openBrowser, stopAll,
+  CALLBACK, PORTS, askSecret, assertFreePort, assertPrivateHost, callbackHandler, certificate, checkSecret, endProcess,
+  listenCallback, openBrowser, stopAll,
 } from './qa.mjs';
 
 const API = 'https://api.mercadolibre.com';
@@ -97,14 +97,15 @@ const terminal = {
   async confirm(question, word) {
     return (await ask(`${question}\nType ${word} to confirm, or Enter to skip: `)).trim() === word;
   },
-  /** The alternate screen leaves nothing in the history of the terminal. */
+  /** Erases the screen and its history. After an alternate screen, Windows can refuse the next question (EPIPE). */
   async show(lines) {
     if (!process.stdin.isTTY || !process.stdout.isTTY) throw new MissionError('Credentials are shown only in an interactive terminal.');
-    process.stdout.write('\u001b[?1049h\u001b[2J\u001b[H');
+    const clear = '\u001b[2J\u001b[3J\u001b[H';
+    process.stdout.write(clear);
     try {
-      await ask(`${lines.join('\n')}\n\nStore them in your password manager. Enter clears this screen. `);
+      await ask(`${lines.join('\n')}\n\nStore them in your password manager. Enter clears this window and its history. `);
     } finally {
-      process.stdout.write('\u001b[2J\u001b[H\u001b[?1049l');
+      process.stdout.write(clear);
     }
   },
 };
@@ -170,17 +171,39 @@ async function call(request, method, path, { token, form, json } = {}) {
   return { status: response.status, date: Date.parse(response.headers.get('date')), data: await response.json().catch(() => null) };
 }
 
+// Only these fixed words may be printed. The rest of an answer can carry private data.
+const PROVIDER_CODES = new Set(['invalid_client', 'invalid_grant', 'invalid_scope', 'invalid_request', 'unsupported_grant_type',
+  'unauthorized_client', 'unauthorized_application', 'invalid_operator_user_id', 'forbidden', 'local_rate_limited', 'unauthorized_scopes']);
+const NETWORK_CODES = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_SOCKET',
+  'UND_ERR_CONNECT_TIMEOUT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'CERT_HAS_EXPIRED']);
+
+/** Turns a network failure into a result, so that it can be described. */
+const attempt = (...args) => call(...args).catch((error) => {
+  if (error?.name === 'TimeoutError') return { failure: 'timeout' };
+  const code = error?.cause?.code ?? error?.code;
+  return { failure: NETWORK_CODES.has(code) ? code : 'other network failure' };
+});
+
+function diagnose({ failure, status, data }) {
+  if (failure) return `no answer: ${failure}`;
+  if (!data || typeof data !== 'object') return `HTTP ${status}, answer is not JSON`;
+  const code = [data.error, data.code, data.message].find((value) => PROVIDER_CODES.has(value));
+  return `HTTP ${status}, ${code ?? 'code not recognized'}`;
+}
+
 const filled = (value) => typeof value === 'string' && value.trim() !== '';
 
 async function exchange(request, { clientId, redirect }, secret, { code, verifier }) {
-  const result = await call(request, 'POST', '/oauth/token', {
+  const result = await attempt(request, 'POST', '/oauth/token', {
     form: {
       grant_type: 'authorization_code', client_id: clientId, client_secret: secret, code, redirect_uri: redirect, code_verifier: verifier,
     },
-  }).catch(() => null);
-  const { access_token: token, user_id: userId, scope, refresh_token: refresh } = result?.data ?? {};
-  if (result?.status !== 200 || !filled(token) || !/^[1-9]\d{0,19}$/.test(String(userId))) {
-    throw new MissionError('Mercado Livre did not return a valid token. No test seller was requested.');
+  });
+  const { access_token: token, user_id: userId, scope, refresh_token: refresh } = result.data ?? {};
+  const invalid = [!filled(token) && 'access_token', !/^[1-9]\d{0,19}$/.test(String(userId)) && 'user_id'].filter(Boolean);
+  if (result.status !== 200 || invalid.length) {
+    const reason = result.status === 200 && result.data ? `HTTP 200, without a valid ${invalid.join(' and ')}` : diagnose(result);
+    throw new MissionError(`Mercado Livre did not return a valid token (${reason}). No test seller was requested.`);
   }
   const granted = filled(scope) ? [...new Set(scope.trim().split(/\s+/))] : [];
   if (granted.length !== 1 || granted[0] !== SCOPE || refresh) {
@@ -193,14 +216,14 @@ async function exchange(request, { clientId, redirect }, secret, { code, verifie
 /** Sent once. Anything but a clear answer keeps the marker, which blocks another request. */
 export async function requestSeller(request, token, store) {
   store.requested();
-  const result = await call(request, 'POST', '/users/test_user', { token, json: { site_id: SITE } }).catch(() => null);
-  if (result && result.status >= 400 && result.status < 500 && result.status !== 408) {
+  const result = await attempt(request, 'POST', '/users/test_user', { token, json: { site_id: SITE } });
+  if (result.status >= 400 && result.status < 500 && result.status !== 408) {
     store.refused();
-    throw new MissionError(`Mercado Livre refused the request (HTTP ${result.status}). No test seller was created.`);
+    throw new MissionError(`Mercado Livre refused the request (${diagnose(result)}). No test seller was created.`);
   }
-  const { id, nickname, password, email } = result?.data ?? {};
-  if (!result || result.status < 200 || result.status > 299 || !/^\d+$/.test(String(id)) || !filled(nickname) || !filled(password)) {
-    throw new MissionError('The result is UNKNOWN: a test seller may exist without known credentials. Do not repeat it. Record this on the Issue, without response data.');
+  const { id, nickname, password, email } = result.data ?? {};
+  if (!(result.status >= 200 && result.status <= 299) || !/^\d+$/.test(String(id)) || !filled(nickname) || !filled(password)) {
+    throw new MissionError(`The result is UNKNOWN (${diagnose(result)}): a test seller may exist without known credentials. Do not repeat it. Record this on the Issue, without response data.`);
   }
   return { id: String(id), nickname, password, ...(filled(email) ? { email } : {}) };
 }
@@ -221,8 +244,7 @@ export async function create(options, {
   store = createStore(), ui = terminal, request = fetch, log = console.log, ...browser
 } = {}) {
   store.prepare();
-  const secret = await ui.askSecret('Mercado Livre client secret (hidden): ');
-  if (!secret) throw new MissionError('The secret is empty.');
+  const secret = checkSecret(await ui.askSecret('Mercado Livre client secret (hidden): '));
   // From the consent on, Ctrl+C only cancels what was not requested yet: ending the process at once could hide
   // an authorization that remains, or lose the only copy of the password.
   let interrupted = false;
@@ -291,5 +313,5 @@ export async function execute(argv, overrides = {}) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exit(await execute(process.argv.slice(2)));
+  endProcess(await execute(process.argv.slice(2)));
 }

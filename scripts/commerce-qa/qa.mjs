@@ -237,6 +237,22 @@ export async function probe({ host, redirect }, { resolveHost, browser: settings
   return { code, browser, stop: () => stopAll({ browser: browser.close, callback: callback.close }) };
 }
 
+/** In a hidden prompt, a key such as Ctrl+V can arrive as an invisible character instead of pasting. */
+export function checkSecret(value) {
+  const secret = value.trim();
+  if (!secret) throw new MissionError('The secret is empty.');
+  if (!/^[\x21-\x7e]+$/.test(secret)) {
+    throw new MissionError('The secret has invisible or invalid characters. If Ctrl+V did not paste it, use the right mouse button. Nothing was sent.');
+  }
+  return secret;
+}
+
+/** On Windows, process.exit() right after a fetch can crash Node (nodejs/node#56645). Let it end by itself. */
+export function endProcess(code, limit = 10_000) {
+  process.exitCode = code;
+  setTimeout(() => process.exit(code), limit).unref();
+}
+
 export function askSecret(prompt) {
   const { stdin, stdout } = process;
   if (!stdin.isTTY) throw new MissionError('Run this command in an interactive terminal: the secret is typed, never passed.');
@@ -255,7 +271,17 @@ export function askSecret(prompt) {
     function read(chunk) {
       for (const char of chunk) {
         if (char === '\u0003') return finish(() => fail(new MissionError('Cancelled.')));
-        if (char === '\r' || char === '\n') return finish(() => done(value.trim()));
+        if (char === '\r' || char === '\n') {
+          return finish(() => {
+            try {
+              const secret = checkSecret(value);
+              stdout.write(`${secret.length} characters received. Compare with the length of the original.\n`);
+              done(secret);
+            } catch (error) {
+              fail(error);
+            }
+          });
+        }
         value = char === '\b' || char === '\u007f' ? value.slice(0, -1) : value + char;
       }
     }
@@ -356,5 +382,5 @@ async function run(argv, overrides) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exit(await execute(process.argv.slice(2)));
+  endProcess(await execute(process.argv.slice(2)));
 }

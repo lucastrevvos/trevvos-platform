@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { CALLBACK, PORTS } from './qa.mjs';
+import { CALLBACK, PORTS, checkSecret } from './qa.mjs';
 import { create, createStore, execute, isNewGrant, parseOptions, requestSeller } from './test-seller.mjs';
 
 // Another port, so this file can run at the same time as the launcher tests.
@@ -133,9 +135,16 @@ test('asks nothing of the provider without a completed authorization', windows, 
 
 test('stops and points to the authorization unless the token has exactly the minimum scope', windows, async () => {
   const replies = {
-    lost: [() => { throw new Error('socket closed qa-code'); }, /did not return a valid token/],
-    refused: [() => Response.json({}, { status: 400 }), /did not return a valid token/],
-    incomplete: [() => Response.json({ ...issued, access_token: undefined }), /did not return a valid token/],
+    lost: [() => { throw new Error('socket closed qa-code'); }, /valid token \(no answer: other network failure\)/],
+    reset: [() => { throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }); }, /no answer: ECONNRESET/],
+    hostileNetwork: [() => { throw new TypeError('x', { cause: { code: 'qa-client-secret' } }); }, /no answer: other network failure/],
+    timeout: [() => { throw new DOMException('qa-code', 'TimeoutError'); }, /no answer: timeout/],
+    client: [() => Response.json({ error: 'invalid_client', message: 'qa-client-secret' }, { status: 400 }), /\(HTTP 400, invalid_client\)/],
+    grant: [() => Response.json({ error: 'invalid_grant', message: 'qa-code' }, { status: 400 }), /\(HTTP 400, invalid_grant\)/],
+    unknownCode: [() => Response.json({ error: 'qa-access' }, { status: 403 }), /\(HTTP 403, code not recognized\)/],
+    page: [() => new Response('<html>qa-code</html>', { status: 403 }), /\(HTTP 403, answer is not JSON\)/],
+    empty: [() => new Response('', { status: 200 }), /\(HTTP 200, answer is not JSON\)/],
+    incomplete: [() => Response.json({ ...issued, access_token: undefined }), /\(HTTP 200, without a valid access_token\)/],
     absent: [() => Response.json({ ...issued, scope: undefined }), /granted: not informed/],
     blank: [() => Response.json({ ...issued, scope: ' ' }), /granted: not informed/],
     other: [() => Response.json({ ...issued, scope: 'read' }), /granted: read\)/],
@@ -258,4 +267,31 @@ test('protects the credentials on disk and blocks a second request', windows, as
   context.mock.method(console, 'error', () => {});
   assert.equal(await execute(['show'], { store, ui: { show: async (lines) => screen.push(...lines) } }), 0);
   assert.deepEqual(screen, ['nickname: TESTXYZ', 'password: qa-pássword']);
+});
+
+test('refuses a secret with invisible characters before the browser opens', windows, async () => {
+  assert.equal(checkSecret(' abcDEF123 '), 'abcDEF123');
+  for (const value of ['', ' ', '\u0016', 'abc\u001b[A', 'abc def', 'ábc']) assert.throws(() => checkSecret(value), undefined, JSON.stringify(value));
+  const { error, api, tab, text } = await run({ ui: { ...person(), askSecret: async () => '\u0016' } });
+  assert.match(error.message, /right mouse button/);
+  assert.equal(tab.seen.url, undefined);
+  assert.deepEqual(api.names(), []);
+  assert.doesNotMatch(text, /MAY REMAIN/);
+});
+
+test('ends without the crash of Node on Windows after a failed request', windows, async (context) => {
+  // Sample from nodejs/node#56645: with process.exit() it crashes in the affected versions.
+  const server = createServer((request, response) => response.writeHead(302, { Location: '/' }).end());
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  context.after(() => { server.closeAllConnections(); server.close(); });
+  const source = `import { endProcess } from ${JSON.stringify(new URL('./qa.mjs', import.meta.url).href)};
+    try { await fetch('http://127.0.0.1:${server.address().port}/'); } catch {}
+    endProcess(1);`;
+  const results = await Promise.all([1, 2, 3].map(() => new Promise((done) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', source]);
+    let errors = '';
+    child.stderr.on('data', (chunk) => { errors += chunk; });
+    child.once('close', (code) => done([code, errors]));
+  })));
+  assert.deepEqual(results, [[1, ''], [1, ''], [1, '']]);
 });

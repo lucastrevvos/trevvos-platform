@@ -88,11 +88,12 @@ Em um PowerShell próprio, fora de qualquer chat:
 node scripts/commerce-qa/test-seller.mjs create --ml-client-id <APP_ID>
 ```
 
-1. Digite o client secret, que não aparece na tela.
+1. Cole o client secret com o **botão direito do mouse**: ele não aparece na tela, e Ctrl+V pode não colar.
+   Compare a quantidade de caracteres informada com a do original. Se diferir, use Ctrl+C e recomece.
 2. No navegador dedicado, entre com a **conta do proprietário** e autorize só o aplicativo de teste.
    Ele fecha sozinho, e o perfil é apagado. Com aviso de certificado, pare.
 3. Digite `CREATE`. O pedido é enviado uma única vez.
-4. Guarde as credenciais no gerenciador de senhas. Enter limpa a tela.
+4. Guarde as credenciais no gerenciador de senhas. Enter limpa a janela e o histórico dela.
 5. Digite `REVOKE` **somente se a conta nunca tinha autorizado esse aplicativo antes**. Na dúvida, tecle
    Enter: remover pararia outros usos dele, como um vínculo no ambiente DEV.
 
@@ -101,6 +102,13 @@ este usuário; `test-seller.mjs show` as mostra de novo. Outros programas do mes
 
 - **`The result is UNKNOWN`:** o vendedor pode existir. Não repita nem apague `.mission/test-seller.json`,
   que bloqueia um novo pedido. Registre na Issue, sem dados da resposta.
+- **`did not return a valid token (...)`:** nenhum vendedor foi pedido. O motivo entre parênteses não contém
+  dados privados e pode ir para a Issue:
+  - `invalid_client`: o ID ou o client secret está errado;
+  - `invalid_grant`: código vencido ou já usado, ou redirect diferente do cadastrado;
+  - `unauthorized_application`: aplicativo bloqueado no provedor;
+  - `invalid_operator_user_id`: a conta é de colaborador, não a principal;
+  - `no answer`: falha de rede. Nos demais casos, pare e registre.
 - **Permissões:** o comando pede só `write`, que o provedor associa a POST, e não pede leitura nem acesso
   offline. Antes de criar, confere o que foi concedido. Se aparecer `The permissions are not exactly "write"`,
   nada foi criado: pare e registre na Issue. Não mude o aplicativo no DevCenter por conta própria.
