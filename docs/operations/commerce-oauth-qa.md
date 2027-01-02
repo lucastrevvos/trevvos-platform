@@ -146,6 +146,9 @@ autorização, em um terminal interativo:
 node scripts/commerce-qa/qa.mjs start tc-008 --google-client-id <ID> --ml-client-id <ID>
 ```
 
+A tela inicial deve mostrar `API local` e o botão do Google. **Se aparecer `DEMONSTRAÇÃO`, pare e registre
+na Issue.** A interface roda em processo separado, sem receber segredos do backend.
+
 Use **somente** o navegador que o iniciador abrir, em todas as abas. Antes de conectar, abra nele o
 endereço do retorno, sem parâmetros: a resposta esperada é `Invalid or expired authorization`.
 

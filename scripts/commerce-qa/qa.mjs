@@ -1,6 +1,6 @@
 // Local environment for the Mercado Livre acceptance (TC-008). See docs/operations/commerce-oauth-qa.md.
 // Everything listens on loopback. Only the dedicated browser opened here knows the callback host.
-import { spawn, spawnSync } from 'node:child_process';
+import { fork, spawn, spawnSync } from 'node:child_process';
 import { X509Certificate, createHash, randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { existsSync, mkdtempSync } from 'node:fs';
@@ -89,7 +89,6 @@ export function applicationEnvironment({ url, google, ml, secret, redirect }) {
     TRUST_AZURE_PROXY: 'false',
     JWT_ACCESS_SECRET: randomBytes(32).toString('hex'),
     GOOGLE_CLIENT_ID: google,
-    VITE_GOOGLE_CLIENT_ID: google,
     ML_ENABLED: 'true',
     ML_CLIENT_ID: ml,
     ML_CLIENT_SECRET: secret,
@@ -304,6 +303,38 @@ export async function check({ mission, host }, { resolveHost } = {}) {
   return { url, dist };
 }
 
+/** The web gets its own process and environment: no secret, database address or production mode of the backend. */
+export function webEnvironment({ google }) {
+  return { ...systemEnvironment(), NODE_ENV: 'development', VITE_GOOGLE_CLIENT_ID: google };
+}
+
+export async function startWeb(environment, limit = 30_000) {
+  const child = fork(fileURLToPath(new URL('web.mjs', import.meta.url)), [], { env: environment, execArgv: [], windowsHide: true });
+  const exited = new Promise((done) => child.once('exit', done).once('error', done));
+  const within = (promise) => {
+    let timer;
+    const expired = new Promise((done, fail) => { timer = setTimeout(() => fail(new Error('timeout')), limit); });
+    return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
+  };
+  const kill = async () => { child.kill('SIGKILL'); await exited; };
+  try {
+    await within(Promise.race([
+      new Promise((done) => child.once('message', done)),
+      exited.then(() => { throw new Error('exited'); }),
+    ]));
+  } catch {
+    await kill();
+    throw new MissionError('The Commerce web did not start in connected mode.');
+  }
+  return {
+    child,
+    async close() {
+      if (child.connected) child.send('stop', () => {});
+      try { await within(exited); } catch (error) { await kill(); throw error; }
+    },
+  };
+}
+
 export async function start(options, secret, overrides) {
   const { url, dist } = await check(options, overrides);
   const tls = certificate(options.host);
@@ -313,25 +344,29 @@ export async function start(options, secret, overrides) {
   process.chdir(WEB);
 
   const load = (folder, name) => import(pathToFileURL(createRequire(join(folder, 'package.json')).resolve(name)).href);
-  const { NestFactory } = await load(BACKEND, '@nestjs/core');
-  const { AppModule } = await import(pathToFileURL(join(dist, 'app.module.js')).href);
-  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn'] });
-  app.use((request, response, next) => {
-    const { method, originalUrl } = request;
-    response.once('finish', () => console.log(logLine(method, originalUrl, response.statusCode)));
-    next();
-  });
-  await app.listen(PORTS.api, LOOPBACK);
+  const steps = {};
+  const stop = () => stopAll(steps);
+  try {
+    const { NestFactory } = await load(BACKEND, '@nestjs/core');
+    const { AppModule } = await import(pathToFileURL(join(dist, 'app.module.js')).href);
+    const app = await NestFactory.create(AppModule, { logger: ['error', 'warn'] });
+    steps.api = () => app.close();
+    app.use((request, response, next) => {
+      const { method, originalUrl } = request;
+      response.once('finish', () => console.log(logLine(method, originalUrl, response.statusCode)));
+      next();
+    });
+    await app.listen(PORTS.api, LOOPBACK);
 
-  const callback = await listenCallback(tls, callbackHandler(app.getHttpAdapter().getInstance()));
-  const { createServer } = await load(WEB, 'vite');
-  const web = await createServer({ root: WEB, mode: 'connected', logLevel: 'error' });
-  await web.listen();
-  return {
-    app,
-    cert: tls.cert,
-    stop: () => stopAll({ web: () => web.close(), callback: callback.close, api: () => app.close() }),
-  };
+    const callback = await listenCallback(tls, callbackHandler(app.getHttpAdapter().getInstance()));
+    steps.callback = callback.close;
+    const web = await startWeb(webEnvironment(options));
+    steps.web = web.close;
+    return { app, cert: tls.cert, stop };
+  } catch (error) {
+    await stop().catch((failure) => console.error(failure.message));
+    throw error;
+  }
 }
 
 async function finish(browser, steps) {
@@ -376,7 +411,13 @@ async function run(argv, overrides) {
   if (!secret) throw new MissionError('The secret is empty.');
   const environment = await start(options, secret, overrides);
   const url = `http://${LOOPBACK}:${PORTS.web}`;
-  const browser = openBrowser({ host: options.host, cert: environment.cert, url }, overrides?.browser);
+  let browser;
+  try {
+    browser = openBrowser({ host: options.host, cert: environment.cert, url }, overrides?.browser);
+  } catch (error) {
+    await environment.stop();
+    throw error;
+  }
   console.log(`Use only the browser that was opened: ${url}\nRedirect: ${options.redirect}\nClose it or press Ctrl+C to finish, and wait for the confirmation.`);
   await finish(browser, { browser: browser.close, environment: environment.stop });
 }

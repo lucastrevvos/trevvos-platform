@@ -7,7 +7,7 @@ import { mock, test } from 'node:test';
 import { X509Certificate } from 'node:crypto';
 import {
   CALLBACK, applicationEnvironment, assertCertificate, assertPrivateHost, browserArguments, callbackHandler,
-  certificate, execute, logLine, openBrowser, parseOptions, stopAll,
+  certificate, execute, logLine, openBrowser, parseOptions, startWeb, stopAll, webEnvironment,
 } from './qa.mjs';
 
 const ids = ['--google-client-id', 'qa-1.apps.googleusercontent.com', '--ml-client-id', '123'];
@@ -131,8 +131,8 @@ function denied() {
 }
 // Node refuses the browser flags and exits at once, which stands for a browser being closed.
 const closing = { executable: process.execPath };
-const listening = () => new Promise((done) => {
-  const socket = connect(443, '127.0.0.1', () => { socket.destroy(); done(true); }).once('error', () => done(false));
+const listening = (port = 443) => new Promise((done) => {
+  const socket = connect(port, '127.0.0.1', () => { socket.destroy(); done(true); }).once('error', () => done(false));
 });
 
 test('opens the browser only with a current certificate for exactly this host', (context) => {
@@ -247,4 +247,46 @@ test('ends the probe with an error when the profile remains', { skip: process.pl
   assert.match(text(error), /browser did not open/);
   assert.doesNotMatch(text(log), /was removed/);
   assert.equal(await listening(), false);
+});
+
+test('serves the connected web, not the demo, without anything from the backend', async (context) => {
+  const google = 'qa-1.apps.googleusercontent.com';
+  const backend = applicationEnvironment({ url: 'postgres://qa-database', google, ml: '123', secret: 'qa-client-secret', redirect: 'https://qa.test' });
+  assert.equal(backend.NODE_ENV, 'production');
+  // The launcher replaces its own environment with the one of the backend before it starts the web.
+  const previous = { ...process.env };
+  context.after(() => {
+    for (const name of Object.keys(process.env)) delete process.env[name];
+    Object.assign(process.env, previous);
+  });
+  Object.assign(process.env, backend);
+  const environment = webEnvironment({ google, secret: 'qa-client-secret' });
+  for (const name of ['ML_CLIENT_SECRET', 'ML_KEY_HEX', 'JWT_ACCESS_SECRET', 'DATABASE_URL']) assert.ok(!(name in environment), name);
+
+  const web = await startWeb(environment);
+  try {
+    const page = await (await fetch('http://127.0.0.1:5174/src/main.tsx')).text();
+    assert.match(page, /"DEV":\s*true/);
+    assert.match(page, /"MODE":\s*"connected"/);
+    assert.ok(page.includes(google));
+    for (const value of ['qa-client-secret', 'qa-database', backend.ML_KEY_HEX, backend.JWT_ACCESS_SECRET]) assert.ok(!page.includes(value));
+  } finally {
+    await web.close();
+  }
+  assert.equal(web.child.exitCode, 0);
+  assert.equal(await listening(5174), false);
+});
+
+test('refuses to open the demo and stops the web when the launcher is gone', async (context) => {
+  context.mock.method(console, 'error', () => {});
+  const environment = webEnvironment({ google: 'qa' });
+  await assert.rejects(startWeb({ ...environment, NODE_ENV: 'production' }), /did not start in connected mode/);
+  assert.equal(await listening(5174), false);
+
+  const web = await startWeb(environment);
+  const exited = new Promise((done) => web.child.once('exit', done));
+  web.child.disconnect(); // what the web sees when the launcher is killed
+  await exited;
+  assert.equal(await listening(5174), false);
+  await web.close();
 });
