@@ -64,9 +64,14 @@ a [constituição do Spec Kit](.specify/memory/constitution.md) tem precedência
 - Use `git worktree` para isolar agentes trabalhando em missões simultâneas; não compartilhe um
   único worktree/branch entre missões concorrentes. Nunca modifique a branch ou o worktree de
   outra missão em andamento sem coordenação explícita.
-- Ao encerrar ou pausar uma missão, siga o
-  [protocolo de transferência de missões](docs/operations/agent-mission-handoff.md) para que o
-  próximo agente (humano ou IA) retome o trabalho sem recapitular o que já foi decidido.
+- Ao receber `retome a missão <ID>` ou `retome a Issue #N`, siga o
+  [protocolo de transferência de missões](docs/operations/agent-mission-handoff.md): consulte o
+  checkpoint na Issue, valide branch/worktree e autorização, e confirme o próximo passo.
+- Ao pausar, transferir ou concluir, publique um checkpoint sanitizado conforme o mesmo protocolo.
+  Não dependa do histórico privado de uma sessão de IA para retomar decisões.
+- Aplique revisão e validações proporcionais ao risco conforme o protocolo; revisão independente
+  é obrigatória para mudanças de alto risco, mas não para toda tarefa de baixo risco. A constituição,
+  as aprovações humanas e os testes aplicáveis continuam vinculantes.
 - Abra PRs usando o [template padrão](.github/PULL_REQUEST_TEMPLATE.md), preenchendo critérios
   de aceite, testes executados, riscos e instruções de continuidade.
 - Deploys em qualquer ambiente, inclusive os indiretos, exigem aprovação humana explícita.

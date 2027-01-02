@@ -65,8 +65,9 @@ acionado sem autorização explícita.
 
 <!--
 Para o próximo agente ou humano que retomar este trabalho (ver
-docs/operations/agent-mission-handoff.md): estado da missão, o que ficou pendente, o que está
-bloqueado, e o que precisa de decisão humana antes de prosseguir. Inclua se este PR depende de
+docs/operations/agent-mission-handoff.md): checkpoint ou link na Issue, responsável e estado,
+base/branch/HEAD (local e publicado), worktree, validações, recursos sem segredos e próximo passo.
+Indique o nível de risco, revisão necessária/realizada, bloqueios e decisões humanas pendentes. Inclua se este PR depende de
 outro ou afeta o plano de reconciliação de main — reverifique os números desse plano antes de
 citá-los, eles mudam a cada push.
 -->
