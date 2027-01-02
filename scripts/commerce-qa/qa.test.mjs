@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mock, test } from 'node:test';
 import { X509Certificate } from 'node:crypto';
 import {
-  CALLBACK, applicationEnvironment, assertPrivateHost, browserArguments, callbackHandler, certificate, logLine,
-  parseOptions,
+  CALLBACK, applicationEnvironment, assertCertificate, assertPrivateHost, browserArguments, callbackHandler,
+  certificate, execute, logLine, openBrowser, parseOptions, stopAll,
 } from './qa.mjs';
 
 const ids = ['--google-client-id', 'qa-1.apps.googleusercontent.com', '--ml-client-id', '123'];
@@ -88,4 +92,94 @@ test('creates a short-lived certificate for the host', () => {
   const parsed = new X509Certificate(cert);
   assert.equal(parsed.checkHost('commerce-qa.test'), 'commerce-qa.test');
   assert.ok(Date.parse(parsed.validTo) - Date.now() < 3 * 864e5);
+});
+
+const profiles = () => readdirSync(tmpdir()).filter((name) => name.startsWith('trevvos-commerce-qa-')).sort();
+const missing = async () => { throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }); };
+const denied = async () => { throw Object.assign(new Error('EPERM: secret path'), { code: 'EPERM' }); };
+// Node refuses the browser flags and exits at once, which stands for a browser being closed.
+const closing = { executable: process.execPath };
+const listening = () => new Promise((done) => {
+  const socket = connect(443, '127.0.0.1', () => { socket.destroy(); done(true); }).once('error', () => done(false));
+});
+
+test('opens the browser only with a current certificate for exactly this host', () => {
+  const { cert } = certificate('qa.test');
+  assertCertificate(cert, 'qa.test');
+  const before = profiles();
+  for (const host of ['other.test', 'sub.qa.test', 'test']) {
+    assert.throws(() => openBrowser({ host, cert, url: 'https://qa.test/' }, closing), /not valid only for/, host);
+  }
+  mock.timers.enable({ apis: ['Date'], now: Date.now() + 3 * 864e5 });
+  try {
+    assert.throws(() => assertCertificate(cert, 'qa.test'), /not valid only for/);
+  } finally {
+    mock.timers.reset();
+  }
+  assert.deepEqual(profiles(), before, 'no profile is created');
+});
+
+test('tries to stop everything and reports each failure without details', async () => {
+  const stopped = [];
+  const steps = {
+    first: () => { throw new Error('postgres://secret'); },
+    second: async () => { stopped.push('second'); },
+    third: () => new Promise(() => {}),
+    fourth: async () => { stopped.push('fourth'); },
+  };
+  await assert.rejects(stopAll(steps, 50), (error) => {
+    assert.match(error.message, /first did not stop[\s\S]*third did not stop/);
+    assert.doesNotMatch(error.message, /secret|second|fourth/);
+    return true;
+  });
+  assert.deepEqual(stopped, ['second', 'fourth']);
+  await stopAll({ second: steps.second });
+});
+
+test('removes the browser profile, or says that it remains', async () => {
+  const { cert } = certificate('qa.test');
+  const target = { host: 'qa.test', cert, url: 'https://qa.test/' };
+  const normal = openBrowser(target, closing);
+  assert.ok(existsSync(normal.profile));
+  await normal.close();
+  assert.ok(!existsSync(normal.profile));
+
+  const failing = openBrowser(target, { ...closing, remove: denied });
+  try {
+    await assert.rejects(failing.close(), (error) => /was NOT removed/.test(error.message) && !/secret|[\\/]/.test(error.message));
+    assert.ok(existsSync(failing.profile));
+  } finally {
+    rmSync(failing.profile, { recursive: true, force: true });
+  }
+});
+
+test('ends the probe with an error when the profile remains', { skip: process.platform !== 'win32' }, async (context) => {
+  const log = context.mock.method(console, 'log', () => {});
+  const error = context.mock.method(console, 'error', () => {});
+  const text = (spy) => spy.mock.calls.map((call) => call.arguments.join(' ')).join('\n');
+  const before = profiles();
+
+  assert.equal(await execute(['probe'], { resolveHost: missing, browser: closing }), 0);
+  assert.match(text(log), /profile was removed/);
+  assert.equal(text(error), '');
+  assert.deepEqual(profiles(), before);
+
+  log.mock.resetCalls();
+  try {
+    assert.equal(await execute(['probe'], { resolveHost: missing, browser: { ...closing, remove: denied } }), 1);
+    assert.match(text(error), /was NOT removed/);
+    assert.doesNotMatch(text(error), /secret|EPERM/);
+    assert.doesNotMatch(text(log), /was removed/);
+    assert.equal(await listening(), false, 'the callback stops anyway');
+  } finally {
+    for (const name of profiles().filter((entry) => !before.includes(entry))) rmSync(join(tmpdir(), name), { recursive: true });
+  }
+
+  log.mock.resetCalls();
+  error.mock.resetCalls();
+  assert.equal(await execute(['probe'], { resolveHost: missing, browser: { executable: join(tmpdir(), 'missing.exe') } }), 1);
+  assert.match(text(error), /browser did not open/);
+  assert.doesNotMatch(text(log), /was removed/);
+  assert.equal(await listening(), false);
+  assert.deepEqual(profiles(), before);
 });

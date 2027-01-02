@@ -3,12 +3,13 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { X509Certificate, createHash, randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { createServer as createHttpsServer } from 'node:https';
 import { createRequire } from 'node:module';
 import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { BACKEND, MissionError, ROOT, systemEnvironment, verifyMissionDatabase } from '../mission-env/guard.mjs';
@@ -111,7 +112,7 @@ export function callbackHandler(application) {
   };
 }
 
-/** Self-signed and kept in memory. Only the dedicated browser trusts it, by its key. */
+/** Self-signed and kept in memory. It is not added to any trust store. */
 export function certificate(host) {
   const args = ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', `/CN=${host}`,
     '-addext', `subjectAltName=DNS:${host}`, '-keyout', '-', '-out', '-'];
@@ -126,12 +127,39 @@ export function certificate(host) {
   throw new MissionError('OpenSSL was not found. It is part of Git for Windows.');
 }
 
+/** The browser skips every check for the key it is given, so the name is verified here. */
+export function assertCertificate(cert, host) {
+  const { subjectAltName, validFrom, validTo } = new X509Certificate(cert);
+  const now = Date.now();
+  if (subjectAltName !== `DNS:${host}` || Date.parse(validFrom) > now || Date.parse(validTo) <= now) {
+    throw new MissionError(`The temporary certificate is not valid only for ${host}. The browser was not opened.`);
+  }
+}
+
+/** Tries to stop every component, then reports all failures without their details. */
+export async function stopAll(steps, limit = 20_000) {
+  const failures = [];
+  await Promise.all(Object.entries(steps).map(async ([name, stop]) => {
+    let timer;
+    try {
+      const expired = new Promise((done, fail) => { timer = setTimeout(() => fail(new Error('timeout')), limit); });
+      await Promise.race([(async () => stop())(), expired]);
+    } catch (error) {
+      failures.push(error instanceof MissionError ? error.message : `The ${name} did not stop correctly.`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }));
+  if (failures.length) throw new MissionError(failures.join('\n'));
+}
+
 export function browserArguments({ host, cert, profile, url }) {
   const key = new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' });
   return [
     `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-sync',
     `--host-resolver-rules=MAP ${host} ${LOOPBACK}`,
-    // Trusts this key alone. Any other invalid certificate is still refused.
+    // An exception for this key, not exclusive pinning: normally valid certificates are still accepted,
+    // and the name is not checked for this key. See assertCertificate.
     `--ignore-certificate-errors-spki-list=${createHash('sha256').update(key).digest('base64')}`,
     // A proxy would resolve the name elsewhere.
     '--no-proxy-server',
@@ -139,27 +167,42 @@ export function browserArguments({ host, cert, profile, url }) {
   ];
 }
 
-/** Opens a browser with a temporary profile, without the secrets of this process. */
-export function openBrowser({ host, cert, url }, extra = []) {
+function findBrowser() {
   const executable = ['PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA']
     .flatMap((name) => (process.env[name]
       ? ['Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe'].map((path) => join(process.env[name], path))
       : []))
     .find((path) => existsSync(path));
   if (!executable) throw new MissionError('Chrome or Edge was not found.');
+  return executable;
+}
+
+/** Opens a browser with a temporary profile, without the secrets of this process. */
+export function openBrowser({ host, cert, url }, { extra = [], executable = findBrowser(), remove = rm } = {}) {
+  assertCertificate(cert, host);
   const profile = mkdtempSync(join(tmpdir(), 'trevvos-commerce-qa-'));
   const child = spawn(executable, [...extra, ...browserArguments({ host, cert, profile, url })], {
     env: systemEnvironment(), stdio: ['ignore', extra.length ? 'pipe' : 'ignore', 'ignore'],
   });
-  const closed = new Promise((done) => child.once('exit', done).once('error', done));
+  let opened = true;
+  const closed = new Promise((done) => child.once('exit', done).on('error', () => {
+    opened = child.pid !== undefined;
+    if (!opened) done();
+  }));
   return {
     child,
     closed,
+    profile,
     async close() {
-      if (child.exitCode === null) child.kill();
+      if (child.pid && child.exitCode === null) child.kill();
       await closed;
-      // Child processes of the browser can hold files for a moment.
-      rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+      try {
+        // Child processes of the browser can hold files for a moment. The wait grows at each attempt.
+        await remove(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
+      } catch {
+        throw new MissionError(`The browser profile was NOT removed and can hold the test session. Close that browser and delete only the folder ${basename(profile)} from the temporary directory.`);
+      }
+      if (!opened) throw new MissionError('The browser did not open.');
     },
   };
 }
@@ -170,13 +213,13 @@ async function listenCallback(tls, handler) {
   return {
     close() {
       server.closeAllConnections();
-      return new Promise((done) => server.close(done));
+      return new Promise((done, fail) => server.close((error) => (error ? fail(error) : done())));
     },
   };
 }
 
 /** Proves that the browser reaches this process through the callback address. */
-export async function probe({ host, redirect }, { resolveHost, extra } = {}) {
+export async function probe({ host, redirect }, { resolveHost, browser: settings } = {}) {
   await assertPrivateHost(host, resolveHost);
   await assertFreePort(PORTS.callback);
   const code = randomBytes(4).toString('hex');
@@ -184,8 +227,14 @@ export async function probe({ host, redirect }, { resolveHost, extra } = {}) {
   const callback = await listenCallback(tls, callbackHandler((request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(`Trevvos QA ${code}`);
   }));
-  const browser = openBrowser({ host, cert: tls.cert, url: redirect }, extra);
-  return { code, browser, stop: () => Promise.allSettled([browser.close(), callback.close()]) };
+  let browser;
+  try {
+    browser = openBrowser({ host, cert: tls.cert, url: redirect }, settings);
+  } catch (error) {
+    await callback.close();
+    throw error;
+  }
+  return { code, browser, stop: () => stopAll({ browser: browser.close, callback: callback.close }) };
 }
 
 function askSecret(prompt) {
@@ -255,41 +304,57 @@ export async function start(options, secret, overrides) {
   return {
     app,
     cert: tls.cert,
-    stop: () => Promise.allSettled([web.close(), callback.close(), app.close()]),
+    stop: () => stopAll({ web: () => web.close(), callback: callback.close, api: () => app.close() }),
   };
 }
 
-async function main() {
-  const options = parseOptions(process.argv.slice(2));
+async function finish(browser, steps) {
+  // Repeated Ctrl+C must not interrupt the removal of the profile.
+  const close = () => browser.child.kill();
+  process.on('SIGINT', close);
+  try {
+    await browser.closed;
+    await stopAll(steps, 30_000);
+  } finally {
+    process.off('SIGINT', close);
+  }
+  console.log('Everything stopped and the browser profile was removed.');
+}
+
+/** Returns the exit code. Only messages known to be safe are printed. */
+export async function execute(argv, overrides) {
+  try {
+    await run(argv, overrides);
+    return 0;
+  } catch (error) {
+    // Other errors can carry connection details.
+    console.error(error instanceof MissionError ? error.message : 'Unexpected failure. Nothing sensitive is printed here.');
+    return 1;
+  }
+}
+
+async function run(argv, overrides) {
+  const options = parseOptions(argv);
   if (options.command === 'check') {
-    await check(options);
+    await check(options, overrides);
     console.log(`Ready. Nothing was started.\nRedirect to register: ${options.redirect}`);
     return;
   }
   if (options.command === 'probe') {
-    const test = await probe(options);
+    const test = await probe(options, overrides);
     console.log(`The browser must show: Trevvos QA ${test.code}\nAddress: ${options.redirect}\nClose the browser to finish.`);
-    process.once('SIGINT', () => test.browser.child.kill());
-    await test.browser.closed;
-    await test.stop();
+    await finish(test.browser, { test: test.stop });
     return;
   }
   const secret = await askSecret('Mercado Livre client secret (hidden): ');
   if (!secret) throw new MissionError('The secret is empty.');
-  const environment = await start(options, secret);
+  const environment = await start(options, secret, overrides);
   const url = `http://${LOOPBACK}:${PORTS.web}`;
-  const browser = openBrowser({ host: options.host, cert: environment.cert, url });
-  console.log(`Use only the browser that was opened: ${url}\nRedirect: ${options.redirect}\nCtrl+C or closing it stops everything and discards the keys and the profile.`);
-  process.once('SIGINT', () => browser.child.kill());
-  await browser.closed;
-  await Promise.allSettled([browser.close(), environment.stop()]);
-  process.exit(0);
+  const browser = openBrowser({ host: options.host, cert: environment.cert, url }, overrides?.browser);
+  console.log(`Use only the browser that was opened: ${url}\nRedirect: ${options.redirect}\nClose it or press Ctrl+C to finish, and wait for the confirmation.`);
+  await finish(browser, { browser: browser.close, environment: environment.stop });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch((error) => {
-    // Other errors can carry connection details.
-    console.error(error instanceof MissionError ? error.message : 'Unexpected failure. Nothing sensitive is printed here.');
-    process.exit(1);
-  });
+  process.exit(await execute(process.argv.slice(2)));
 }

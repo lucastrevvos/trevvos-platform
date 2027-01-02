@@ -42,9 +42,14 @@ na internet: se existisse, abrir o endereço em outro navegador entregaria o có
   existia no DNS. O iniciador confere isso a cada uso e recusa qualquer nome que resolva para um
   endereço diferente de `127.0.0.1`.
 
-Só o navegador dedicado associa o nome a `127.0.0.1`. Ele confia apenas na chave do certificado gerado
-naquele início, e não usa proxy. Não é preciso editar o `hosts`, criar DNS ou instalar certificado.
+Só o navegador dedicado associa o nome a `127.0.0.1`, e ele não usa proxy. O certificado é gerado a cada
+início, com uma chave nova mantida em memória. Não é preciso editar o `hosts`, criar DNS ou instalar certificado.
 **Se aparecer aviso de certificado, pare: não o aceite.**
+
+Limite: o navegador recebe uma **exceção para essa chave**, não uma fixação exclusiva. Ele continua
+aceitando certificados normalmente válidos e, para a chave da exceção, não confere nem o nome. Por isso o
+iniciador verifica antes que o certificado está no prazo e vale só para o nome do retorno; se não, o
+navegador não abre. O isolamento também não protege contra outros programas do mesmo usuário.
 
 ## Configuração
 
@@ -118,9 +123,12 @@ abreviado. "Vinculado" indica o que foi gravado, não que o token ainda vale.
 
 1. **Revogar o acesso do vendedor de teste** na conta dele, no Mercado Livre. O sistema ainda não tem
    desconexão, e a chave descartada impede usar os tokens gravados. O Trevvos seguirá mostrando o vínculo.
-2. Fechar o navegador dedicado, ou usar Ctrl+C, e parar o banco com `cli.mjs stop tc-008`.
-   Se o iniciador for morto à força, feche aquele navegador e apague a pasta `trevvos-commerce-qa-*` do
-   diretório temporário: ela pode conter o histórico e a sessão de teste.
+2. Fechar o navegador dedicado, ou usar Ctrl+C, e **esperar a confirmação** `Everything stopped and the
+   browser profile was removed.` Depois, parar o banco com `cli.mjs stop tc-008`.
+   - Se aparecer `The browser profile was NOT removed`, o perfil pode guardar o histórico e a sessão de
+     teste. Feche aquele navegador e apague **somente** a pasta indicada, no diretório temporário.
+   - Se o iniciador for morto à força, não há mensagem. Procure pastas `trevvos-commerce-qa-*` criadas
+     naquele horário. Na dúvida sobre a origem de uma pasta, não a apague.
 3. Renovar o client secret ou remover a aplicação de teste, conforme decisão do proprietário.
 4. Remover o banco só com aprovação. Reverter a migration não serve para limpar: ela recusa apagar
    conexões existentes, de propósito.
