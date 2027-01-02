@@ -2,10 +2,17 @@
 
 ## Estado
 
-Proposto em 01/01/2027 na missão TREVVOS-AGENTS-003, fase 3. O proprietário aprovou a direção
-(PostgreSQL 17 em Docker por missão) na Issue #60. A primeira revisão independente pediu duas correções,
-incorporadas abaixo: prova de propriedade dos recursos e origem dos timeouts. O desenho aguarda nova
-revisão.
+Aceito em 01/01/2027 por [decisão expressa do proprietário](https://github.com/lucastrevvos/trevvos-platform/issues/60#issuecomment-8294358154), na missão
+TREVVOS-AGENTS-003, fase 3.
+
+**Ressalva:** o aceite cobre o isolamento, não a estabilidade do E2E no Windows. Um processo do Vitest
+às vezes aborta, por causa ainda desconhecida ([Issue #62](https://github.com/lucastrevvos/trevvos-platform/issues/62)). O proprietário aceitou esse risco
+residual. Execuções interrompidas não contam como aprovadas, e a ressalva não dispensa testes nem
+autoriza publicação em produção.
+
+Base técnica: a [primeira revisão independente](https://github.com/lucastrevvos/trevvos-platform/issues/60#issuecomment-8293333823) pediu prova de propriedade
+dos recursos e verificação da origem dos timeouts. A [revisão incremental](https://github.com/lucastrevvos/trevvos-platform/issues/60#issuecomment-8294319633)
+do commit `a6a10fc` considerou os dois pontos resolvidos.
 
 Complementa o [ADR 0010](0010-isolated-test-database-and-postgresql-limits.md) e não o substitui.
 
