@@ -14,7 +14,7 @@ Tudo roda no computador de quem homologa, sobre o [banco descartável da missão
 |---|---|
 | Web do Commerce | `http://127.0.0.1:5174` |
 | API | `http://127.0.0.1:3000` |
-| Retorno do OAuth | `https://localhost/commerce/channels/mercadolivre/oauth/callback` |
+| Retorno do OAuth | `https://commerce-qa.test/commerce/channels/mercadolivre/oauth/callback` |
 
 O Mercado Livre não chama a API: ele redireciona o navegador. Por isso o retorno não precisa estar na
 internet, e início, retorno e confirmação usam sempre a mesma API e o mesmo banco. Ficam de fora:
@@ -26,9 +26,25 @@ O iniciador `scripts/commerce-qa/qa.mjs`:
 
 - verifica a identidade do banco da missão e recusa arquivos `.env`;
 - escuta só em `127.0.0.1`, e o HTTPS atende apenas a rota de retorno;
+- abre um Chrome ou Edge dedicado, com perfil temporário apagado ao final;
 - pede o client secret sem exibi-lo e o mantém só em memória;
 - gera `ML_KEY_HEX` e o segredo do JWT a cada início, e os descarta ao parar;
 - registra só método, rota e status, sem parâmetros, corpo, cabeçalhos ou identificadores.
+
+### Por que um nome próprio e um navegador dedicado
+
+O DevCenter recusou `localhost` em 01/01/2027. O nome do retorno precisa parecer público sem existir
+na internet: se existisse, abrir o endereço em outro navegador entregaria o código a outro servidor.
+
+- **`commerce-qa.test` é o padrão.** O final `.test` é reservado e nunca é registrado.
+- **Não use `commerce-qa.trevvos.com.br`.** O domínio tem um DNS curinga, e esse nome já leva à Vercel.
+- **Se o DevCenter recusar `.test`:** `--host commerce-qa.api.trevvos.com.br`, que em 01/01/2027 não
+  existia no DNS. O iniciador confere isso a cada uso e recusa qualquer nome que resolva para um
+  endereço diferente de `127.0.0.1`.
+
+Só o navegador dedicado associa o nome a `127.0.0.1`. Ele confia apenas na chave do certificado gerado
+naquele início, e não usa proxy. Não é preciso editar o `hosts`, criar DNS ou instalar certificado.
+**Se aparecer aviso de certificado, pare: não o aceite.**
 
 ## Configuração
 
@@ -44,15 +60,15 @@ Nunca envie o client secret, o código, o `state` ou o comprovante por chat, Iss
 ## Preparação pelo proprietário 🔒
 
 1. **Aplicação de teste no DevCenter**, separada de qualquer uso futuro em produção:
-   - redirect exatamente igual ao da tabela, sem porta nem barra final;
+   - redirect exatamente igual ao da tabela, sem porta nem barra final, acrescentado sem remover os
+     existentes;
    - PKCE ligado;
    - menor permissão possível. O fluxo também precisa de refresh token (`offline_access`): sem ele, a
      conexão é recusada.
 2. **Vendedor de teste.** A conta precisa ser a principal, não a de um colaborador.
 3. **Cliente Google de teste** com a origem `http://127.0.0.1:5174`.
 
-Se o DevCenter recusar `localhost`, **pare**. A alternativa é um nome apontado para `127.0.0.1` no arquivo
-`hosts`, informado com `--host`. O iniciador recusa nomes que resolvam para fora do computador.
+Se o DevCenter recusar também o nome alternativo, **pare**. Não use Azure, túnel ou nome público.
 
 ## Execução
 
@@ -65,15 +81,22 @@ node scripts/mission-env/cli.mjs migrate tc-008
 node scripts/commerce-qa/qa.mjs check tc-008
 ```
 
-`check` não inicia nada. Depois da autorização, em um terminal interativo:
+`check` não inicia nada. Antes de mexer no DevCenter, teste o caminho do retorno, sem banco, OAuth ou
+segredo:
+
+```text
+node scripts/commerce-qa/qa.mjs probe
+```
+
+O navegador dedicado deve mostrar o mesmo código do terminal, sem aviso de certificado. Depois da
+autorização, em um terminal interativo:
 
 ```text
 node scripts/commerce-qa/qa.mjs start tc-008 --google-client-id <ID> --ml-client-id <ID>
 ```
 
-Use uma janela anônima, com todas as abas nela: o código passa pela barra de endereço e ficaria no
-histórico. O certificado do retorno é temporário e não confiável, então o navegador mostrará um aviso.
-Aceite-o **somente** se o endereço for `https://localhost/`.
+Use **somente** o navegador que o iniciador abrir, em todas as abas. Antes de conectar, abra nele o
+endereço do retorno, sem parâmetros: a resposta esperada é `Invalid or expired authorization`.
 
 Parar o iniciador encerra a sessão e invalida tentativas em andamento. O vínculo gravado permanece.
 
@@ -95,7 +118,9 @@ abreviado. "Vinculado" indica o que foi gravado, não que o token ainda vale.
 
 1. **Revogar o acesso do vendedor de teste** na conta dele, no Mercado Livre. O sistema ainda não tem
    desconexão, e a chave descartada impede usar os tokens gravados. O Trevvos seguirá mostrando o vínculo.
-2. Parar o iniciador com Ctrl+C e o banco com `cli.mjs stop tc-008`.
+2. Fechar o navegador dedicado, ou usar Ctrl+C, e parar o banco com `cli.mjs stop tc-008`.
+   Se o iniciador for morto à força, feche aquele navegador e apague a pasta `trevvos-commerce-qa-*` do
+   diretório temporário: ela pode conter o histórico e a sessão de teste.
 3. Renovar o client secret ou remover a aplicação de teste, conforme decisão do proprietário.
 4. Remover o banco só com aprovação. Reverter a migration não serve para limpar: ela recusa apagar
    conexões existentes, de propósito.
@@ -129,7 +154,7 @@ Consultadas em 01/01/2027 por trechos da busca, porque o site recusa leitura aut
 DevCenter antes da fase 2.**
 
 - O redirect deve ser idêntico ao cadastrado e sem partes variáveis. Há exemplos oficiais com
-  `localhost`, mas não achei garantia de que o cadastro o aceite.
+  `localhost`, mas o DevCenter o recusou. Não há confirmação de que aceite `.test`.
   [Autenticação](https://developers.mercadolivre.com.br/pt_br/autenticacao-e-autorizacao)
 - PKCE é opcional na aplicação. Colaborador não pode autorizar (`invalid_operator_user_id`).
 - Até 10 usuários de teste por conta, que não podem ser excluídos e expiram sem uso. Criá-los pela API

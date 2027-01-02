@@ -1,12 +1,13 @@
 // Local environment for the Mercado Livre acceptance (TC-008). See docs/operations/commerce-oauth-qa.md.
-// Everything listens on loopback. The OAuth callback only travels through the browser of this computer.
-import { spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+// Everything listens on loopback. Only the dedicated browser opened here knows the callback host.
+import { spawn, spawnSync } from 'node:child_process';
+import { X509Certificate, createHash, randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer as createHttpsServer } from 'node:https';
 import { createRequire } from 'node:module';
 import { createServer as createTcpServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -18,13 +19,15 @@ const LOOPBACK = '127.0.0.1';
 const PORTS = { callback: 443, api: 3000, web: 5174 };
 const WEB = join(ROOT, 'src', 'frontend', 'trevvos-commerce');
 
-const USAGE = `Usage: node scripts/commerce-qa/qa.mjs <command> <mission> [options]
+const USAGE = `Usage: node scripts/commerce-qa/qa.mjs <check|start> <mission> [options]
+       node scripts/commerce-qa/qa.mjs probe [--host <name>]
 
   check   verify the isolated database, ports and host, and print the redirect to register
+  probe   open the callback address in the dedicated browser, without database, OAuth or secrets
   start   ask for the Mercado Livre secret and start the API, the callback and the web
 
 Options:
-  --host <name>               callback host, default localhost. It must resolve only to this computer
+  --host <name>               callback host, default commerce-qa.test. It must not exist in public DNS
   --google-client-id <id>     test web client (start)
   --ml-client-id <id>         test application (start)`;
 
@@ -33,14 +36,14 @@ export function parseOptions(argv) {
     args: argv,
     allowPositionals: true,
     options: {
-      host: { type: 'string', default: 'localhost' },
+      host: { type: 'string', default: 'commerce-qa.test' },
       'google-client-id': { type: 'string' },
       'ml-client-id': { type: 'string' },
     },
   });
   const [command, mission, ...extra] = positionals;
-  if (!['check', 'start'].includes(command) || !mission || extra.length) throw new MissionError(USAGE);
-  if (!/^[a-z0-9]+([.-][a-z0-9]+)*$/.test(values.host)) throw new MissionError('Invalid --host.');
+  if (!['check', 'probe', 'start'].includes(command) || extra.length || Boolean(mission) === (command === 'probe')) throw new MissionError(USAGE);
+  if (!/^[a-z0-9]+([.-][a-z0-9]+)*$/.test(values.host) || !values.host.includes('.')) throw new MissionError('Invalid --host.');
   const google = values['google-client-id'];
   const ml = values['ml-client-id'];
   if (command === 'start') {
@@ -50,12 +53,20 @@ export function parseOptions(argv) {
   return { command, mission, host: values.host, google, ml, redirect: `https://${values.host}${CALLBACK}` };
 }
 
-/** Any other address would deliver the authorization code to another computer. */
-export async function assertLoopbackHost(host, resolveHost = lookup) {
-  const addresses = await resolveHost(host, { all: true }).catch(() => []);
-  const local = ({ address }) => address === '::1' || /^127\./.test(address);
-  if (!addresses.length || !addresses.every(local)) {
-    throw new MissionError(`${host} must resolve only to this computer.`);
+/**
+ * Outside the dedicated browser the name must lead nowhere, or exactly to the callback address.
+ * A public address would receive the authorization code if the URL were opened anywhere else.
+ */
+export async function assertPrivateHost(host, resolveHost = lookup) {
+  let addresses;
+  try {
+    addresses = await resolveHost(host, { all: true });
+  } catch (error) {
+    if (error.code === 'ENOTFOUND') return;
+    throw new MissionError(`Could not verify that ${host} is private. Check the DNS connection.`);
+  }
+  if (!addresses.length || !addresses.every(({ address }) => address === LOOPBACK)) {
+    throw new MissionError(`${host} resolves to another address. Choose a name that does not exist in public DNS.`);
   }
 }
 
@@ -100,7 +111,7 @@ export function callbackHandler(application) {
   };
 }
 
-/** Self-signed and kept in memory. It is not added to any trust store. */
+/** Self-signed and kept in memory. Only the dedicated browser trusts it, by its key. */
 export function certificate(host) {
   const args = ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', `/CN=${host}`,
     '-addext', `subjectAltName=DNS:${host}`, '-keyout', '-', '-out', '-'];
@@ -113,6 +124,68 @@ export function certificate(host) {
     if (result.status === 0 && key && cert) return { key, cert };
   }
   throw new MissionError('OpenSSL was not found. It is part of Git for Windows.');
+}
+
+export function browserArguments({ host, cert, profile, url }) {
+  const key = new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' });
+  return [
+    `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-sync',
+    `--host-resolver-rules=MAP ${host} ${LOOPBACK}`,
+    // Trusts this key alone. Any other invalid certificate is still refused.
+    `--ignore-certificate-errors-spki-list=${createHash('sha256').update(key).digest('base64')}`,
+    // A proxy would resolve the name elsewhere.
+    '--no-proxy-server',
+    url,
+  ];
+}
+
+/** Opens a browser with a temporary profile, without the secrets of this process. */
+export function openBrowser({ host, cert, url }, extra = []) {
+  const executable = ['PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA']
+    .flatMap((name) => (process.env[name]
+      ? ['Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe'].map((path) => join(process.env[name], path))
+      : []))
+    .find((path) => existsSync(path));
+  if (!executable) throw new MissionError('Chrome or Edge was not found.');
+  const profile = mkdtempSync(join(tmpdir(), 'trevvos-commerce-qa-'));
+  const child = spawn(executable, [...extra, ...browserArguments({ host, cert, profile, url })], {
+    env: systemEnvironment(), stdio: ['ignore', extra.length ? 'pipe' : 'ignore', 'ignore'],
+  });
+  const closed = new Promise((done) => child.once('exit', done).once('error', done));
+  return {
+    child,
+    closed,
+    async close() {
+      if (child.exitCode === null) child.kill();
+      await closed;
+      // Child processes of the browser can hold files for a moment.
+      rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    },
+  };
+}
+
+async function listenCallback(tls, handler) {
+  const server = createHttpsServer(tls, handler);
+  await new Promise((done, fail) => server.once('error', fail).listen(PORTS.callback, LOOPBACK, done));
+  return {
+    close() {
+      server.closeAllConnections();
+      return new Promise((done) => server.close(done));
+    },
+  };
+}
+
+/** Proves that the browser reaches this process through the callback address. */
+export async function probe({ host, redirect }, { resolveHost, extra } = {}) {
+  await assertPrivateHost(host, resolveHost);
+  await assertFreePort(PORTS.callback);
+  const code = randomBytes(4).toString('hex');
+  const tls = certificate(host);
+  const callback = await listenCallback(tls, callbackHandler((request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(`Trevvos QA ${code}`);
+  }));
+  const browser = openBrowser({ host, cert: tls.cert, url: redirect }, extra);
+  return { code, browser, stop: () => Promise.allSettled([browser.close(), callback.close()]) };
 }
 
 function askSecret(prompt) {
@@ -141,14 +214,14 @@ function askSecret(prompt) {
   });
 }
 
-export async function check({ mission, host }) {
+export async function check({ mission, host }, { resolveHost } = {}) {
   // ConfigModule and Vite read these files and could bring shared credentials in.
   for (const folder of [BACKEND, WEB]) {
     for (const name of ['.env', '.env.local', '.env.connected', '.env.connected.local']) {
       if (existsSync(join(folder, name))) throw new MissionError(`Remove ${name} from ${folder === WEB ? 'the Commerce web' : 'the backend'} first.`);
     }
   }
-  await assertLoopbackHost(host);
+  await assertPrivateHost(host, resolveHost);
   const { url } = await verifyMissionDatabase(mission);
   for (const port of Object.values(PORTS)) await assertFreePort(port);
   const dist = ['dist', 'dist/src'].map((folder) => join(BACKEND, folder)).find((folder) => existsSync(join(folder, 'app.module.js')));
@@ -156,8 +229,8 @@ export async function check({ mission, host }) {
   return { url, dist };
 }
 
-export async function start(options, secret) {
-  const { url, dist } = await check(options);
+export async function start(options, secret, overrides) {
+  const { url, dist } = await check(options, overrides);
   const tls = certificate(options.host);
   const environment = applicationEnvironment({ ...options, url, secret });
   for (const name of Object.keys(process.env)) delete process.env[name];
@@ -175,17 +248,14 @@ export async function start(options, secret) {
   });
   await app.listen(PORTS.api, LOOPBACK);
 
-  const callback = createHttpsServer(tls, callbackHandler(app.getHttpAdapter().getInstance()));
-  await new Promise((done, fail) => callback.once('error', fail).listen(PORTS.callback, LOOPBACK, done));
+  const callback = await listenCallback(tls, callbackHandler(app.getHttpAdapter().getInstance()));
   const { createServer } = await load(WEB, 'vite');
   const web = await createServer({ root: WEB, mode: 'connected', logLevel: 'error' });
   await web.listen();
   return {
     app,
-    async stop() {
-      callback.closeAllConnections();
-      await Promise.allSettled([web.close(), new Promise((done) => callback.close(done)), app.close()]);
-    },
+    cert: tls.cert,
+    stop: () => Promise.allSettled([web.close(), callback.close(), app.close()]),
   };
 }
 
@@ -196,11 +266,24 @@ async function main() {
     console.log(`Ready. Nothing was started.\nRedirect to register: ${options.redirect}`);
     return;
   }
+  if (options.command === 'probe') {
+    const test = await probe(options);
+    console.log(`The browser must show: Trevvos QA ${test.code}\nAddress: ${options.redirect}\nClose the browser to finish.`);
+    process.once('SIGINT', () => test.browser.child.kill());
+    await test.browser.closed;
+    await test.stop();
+    return;
+  }
   const secret = await askSecret('Mercado Livre client secret (hidden): ');
   if (!secret) throw new MissionError('The secret is empty.');
   const environment = await start(options, secret);
-  console.log(`Web: http://${LOOPBACK}:${PORTS.web}\nRedirect: ${options.redirect}\nCtrl+C stops everything and discards the keys.`);
-  process.once('SIGINT', () => environment.stop().then(() => process.exit(0)));
+  const url = `http://${LOOPBACK}:${PORTS.web}`;
+  const browser = openBrowser({ host: options.host, cert: environment.cert, url });
+  console.log(`Use only the browser that was opened: ${url}\nRedirect: ${options.redirect}\nCtrl+C or closing it stops everything and discards the keys and the profile.`);
+  process.once('SIGINT', () => browser.child.kill());
+  await browser.closed;
+  await Promise.allSettled([browser.close(), environment.stop()]);
+  process.exit(0);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
