@@ -1,3 +1,5 @@
+import { Marketplace } from './Marketplace';
+import type { MarketplaceApi } from './http';
 import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Boxes, Building2, ChevronRight, CircleHelp, LayoutDashboard, Package, Plus, Search, Warehouse, X } from 'lucide-react';
 import { createDemoApi } from './demo';
@@ -12,7 +14,7 @@ const navigation = [
   { id: 'inventory' as const, name: 'Estoque', icon: Warehouse },
 ];
 
-export function App({ remote, logout }: { remote?: CommerceApi; logout?: () => void }) {
+export function App({ remote, logout, marketplace }: { marketplace?: MarketplaceApi; remote?: CommerceApi; logout?: () => void }) {
   const [api] = useState(() => remote ?? createDemoApi());
   const movement = useRef({ key: '', eventId: '' });
   const [loadFailed, setLoadFailed] = useState(false);
@@ -132,6 +134,7 @@ export function App({ remote, logout }: { remote?: CommerceApi; logout?: () => v
           !currentOrg ? <section className="panel empty"><h2>Crie sua primeira empresa</h2><button className="primary" onClick={() => open('organization')}>Criar empresa</button></section> : <>
           {page === 'overview' && <>
             <div className="metrics">{[{ label: 'Produtos cadastrados', value: products.length, icon: Package }, { label: 'SKUs ativos', value: variants.length, icon: Boxes }, { label: 'Unidades em estoque', value: totalStock, icon: Warehouse }].map(({ label, value, icon: Icon }) => <div className="metric" key={label}><div><p>{label}</p><strong>{value}</strong></div><div className="metric-icon"><Icon size={22}/></div></div>)}</div>
+            {marketplace && currentOrg.role === 'owner' && <Marketplace key={org} org={org} api={marketplace}/>}
             <section className="panel"><div className="panel-heading"><div><h2>Seu catálogo</h2><p>Produtos recentes da empresa selecionada.</p></div><button className="secondary" onClick={() => navigate('catalog')}>Ver catálogo <ChevronRight size={16}/></button></div>
               <div className="table-wrap"><table><thead><tr><th>Produto</th><th>Variantes</th><th>Preço inicial</th><th>Estoque</th></tr></thead><tbody>{details.slice(0, 5).map((item) => <tr key={item.id}><td><button className="text-link" onClick={() => { setProductId(item.id); navigate('catalog'); }}>{item.name}</button></td><td>{item.variants.length}</td><td>{item.variants.length ? money(Math.min(...item.variants.map((v) => v.priceCents))) : '—'}</td><td>{item.variants.reduce((sum, v) => sum + (balances[v.id] ?? 0), 0)} un.</td></tr>)}</tbody></table>{!details.length && <div className="empty">Nenhum produto cadastrado.</div>}</div>
             </section>

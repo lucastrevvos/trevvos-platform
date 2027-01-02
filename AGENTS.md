@@ -30,7 +30,7 @@ a [constituição do Spec Kit](.specify/memory/constitution.md) tem precedência
   `dbmate`. É arquitetura ativa e em evolução contínua (Identity, Commerce), não um protótipo.
 - A restrição pedagógica original do ADR 0008, que reservava `src/backend` apenas com
   `.gitkeep` e proibia scaffolding/NestJS, foi superada pelos fatos antes de qualquer revogação
-  formal: os ADRs 0009–0011 e o ADR 0012 na branch Commerce documentam a evolução. O
+  formal: os ADRs 0009–0011 e o ADR 0012 do Commerce documentam a evolução. O
   [ADR 0013](docs/decisions/0013-multi-agent-operation-and-deca-boundary-end.md) formaliza essa
   revogação. O Método DECA deixa de ser uma restrição à implementação autônoma; agentes de IA
   podem construir o backend sob as regras deste arquivo e da constituição do Spec Kit.
@@ -51,7 +51,8 @@ a [constituição do Spec Kit](.specify/memory/constitution.md) tem precedência
   O workflow permite também publicação de imagem (sem deploy) por dispatch de branches Flow
   explicitamente listadas no YAML. A Vercel publica previews de branches e publica produção
   automaticamente ao atualizar `main`; confira os gatilhos antes de qualquer publicação.
-- Respeite os ADRs 0009–0011 e as decisões do produto em escopo. O [ADR 0012 do Commerce](https://github.com/lucastrevvos/trevvos-platform/blob/d7778f6da3b0b4b50672c3b8c0a46ee00f3891b4/docs/decisions/0012-commerce-mercado-livre-oauth.md) está na branch de feature e não implica integração na `main`.
+- Respeite os ADRs 0009–0011 e as decisões do produto em escopo. O [ADR 0012 do Commerce](docs/decisions/0012-commerce-mercado-livre-oauth.md)
+  foi aceito, mas o canal continua desligado por padrão, e ativá-lo exige autorização específica.
 - Para KM One Admin, leia os [limites de acesso e suporte](docs/decisions/20261231-kmone-admin.md),
   a [decisão de login isolado](docs/decisions/20261231-kmone-admin-login.md) e o
   [runbook do painel](src/frontend/trevvos-admin/README.md). Não execute ativação, alterações

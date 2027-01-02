@@ -1,5 +1,13 @@
 import type { CommerceApi } from './types';
 
+type LinkStatus = { connected: false } | { connected: true; sellerId: string };
+export interface MarketplaceApi {
+  status(org: string): Promise<LinkStatus>;
+  start(org: string): Promise<{ authorizationUrl: string }>;
+  complete(org: string, receipt: string): Promise<{ connected: true; sellerId: string }>;
+}
+const channel = (org: string) => organizations + '/' + org + '/channels/mercadolivre/';
+
 type Tokens = { accessToken: string; refreshToken: string };
 const auth = '/identity/auth/';
 const organizations = '/commerce/organizations';
@@ -7,6 +15,10 @@ const products = (org: string) => organizations + '/' + org + '/products';
 const stock = (org: string, variant: string) => organizations + '/' + org + '/inventory/' + variant;
 
 function message(status: number, detail: string) {
+  if (detail === 'Channel unavailable') return 'Mercado Livre indisponível neste ambiente.';
+  if (detail === 'Channel already connected') return 'Empresa ou vendedor já vinculado. Consulte o vínculo novamente.';
+  if (detail === 'Invalid or expired authorization') return 'Comprovante inválido ou expirado. Reinicie a autorização.';
+  if (detail === 'Authorization failed. Restart connection.') return 'Falha na autorização. Reinicie a conexão.';
   if (status === 401) return 'Sessão inválida ou expirada. Entre novamente.';
   if (status === 403) return 'Sem permissão para esta ação.';
   if (status === 404) return 'Registro indisponível nesta empresa.';
@@ -100,8 +112,13 @@ export async function login(idToken: string, expired: () => void) {
     movements: (org, variant) => request(stock(org, variant) + '/movements'),
     move: (org, variant, input) => request(stock(org, variant) + '/movements', 'POST', input),
   };
+  const marketplace: MarketplaceApi = {
+    status: org => request(channel(org) + 'status'),
+    start: org => request(channel(org) + 'authorize', 'POST'),
+    complete: (org, receipt) => request(channel(org) + 'complete', 'POST', { receipt }),
+  };
   return {
-    api,
+    api, marketplace,
     async logout() {
       try {
         await pending;

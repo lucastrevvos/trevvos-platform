@@ -16,6 +16,9 @@ aprovação específica.
 > de feature — reconfira com os comandos abaixo antes de agir, não cite este documento de
 > memória.**
 
+> **Atualização da TC-007 (Issue #65):** os três commits de `feat/commerce-006-oauth` foram
+> integrados por merge a partir da `main` em `947b8be`. O texto abaixo é histórico.
+
 ## Como reverificar a divergência
 
 ```text
