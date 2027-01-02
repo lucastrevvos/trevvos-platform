@@ -48,8 +48,9 @@ Ao concluir, pausar ou transferir uma missão para outro agente, o agente respon
 relatório de transferência contendo, no mínimo:
 
 1. **Responsável atual e estado da missão** — agente ou humano responsável; estado: em execução, pausada, bloqueada, em revisão, concluída.
-2. **Base e HEAD** — branch e SHA da base, SHA do último commit publicado no remoto e, se houver
-   trabalho não commitado, a lista desses arquivos (nunca o conteúdo de segredos).
+2. **Base e HEAD** — branch e SHA da base, branch da missão, SHA atual local, último SHA publicado
+   no remoto (ou indicação de que não foi publicado), identificação da worktree e, se houver
+   trabalho não commitado, lista desses arquivos (nunca o conteúdo de segredos).
 3. **Arquivos alterados** — lista de caminhos tocados, com indicação de criação/edição.
 4. **Hashes dos commits** — na branch da missão, nunca em `main`.
 5. **Decisões tomadas** — incluindo ADRs criados ou superados, e o motivo de cada decisão.
@@ -66,19 +67,84 @@ relatório de transferência contendo, no mínimo:
    retomar (branch, worktree, SHA de partida).
 
 Esse relatório é entregue na descrição do Pull Request (usando o
-[template padrão](../../.github/PULL_REQUEST_TEMPLATE.md)) e, quando a missão for pausada antes
-de abrir PR, como comentário na Issue correspondente.
+[template padrão](../../.github/PULL_REQUEST_TEMPLATE.md)) ou, antes de abrir PR, na Issue. Sempre
+mantenha na Issue um checkpoint atual (ou link inequívoco ao checkpoint/PR vigente), incluindo
+quando houver transferência ou interrupção. Preserve o histórico; um checkpoint novo atualiza o
+estado anterior. Use um formato compacto como este, com links em vez de duplicar evidências:
+
+```markdown
+Missão / Issue: ...
+Responsável / estado: ...
+Base / branch / HEAD local / HEAD remoto: ...
+Worktree: identificador relativo ou nome; acesso local/remoto; clean ou arquivos pendentes
+Mudanças / decisões: ... (PR, commits, ADRs)
+Validações / limites: ... (resultados reais e pendências)
+Recursos: portas/projeto/banco de ensaio; parado/ativo; sem credenciais
+Próximo passo / bloqueio / autorizações: ...
+```
+
+O checkpoint público não inclui segredos, URLs com credenciais, dados reais, caminhos pessoais
+absolutos ou conteúdo de `.env`/`.mission/state.json`. Se a informação estiver somente no ambiente
+local, diga isso. Para recursos de missão isolados, consulte o [runbook](mission-environments.md).
 
 ## Retomada por outro agente
 
-Antes de continuar uma missão iniciada por outro agente, o agente que a retoma deve:
+O usuário pode pedir apenas **“retome a missão <ID>”** ou **“retome a Issue #N”**.
+O GitHub é o registro compartilhado; a memória das conversas e o checkout de um agente não são
+automaticamente acessíveis ao outro.
 
-- Ler a Issue e o PR (ou os comentários mais recentes) para recuperar decisões e pendências já
-  registradas, em vez de presumir o estado a partir apenas do código.
-- Verificar se a branch da missão está sincronizada com o remoto e se o worktree local
-  corresponde à branch esperada antes de executar qualquer comando.
-- Não reabrir decisões já registradas em ADR sem justificar explicitamente por que a decisão
-  anterior deixou de ser válida, criando um novo ADR quando aplicável.
+1. Leia o contrato `AGENTS.md`, a constituição e a Issue correspondente ao ID exato. Se houver
+   várias correspondências, ou se não existir uma Issue para trabalho não trivial, esclareça antes
+   de editar. Leia o último checkpoint aplicável, os comentários de decisão posteriores e o PR
+   vinculado (inclusive estado, base e HEAD atuais). Um comentário antigo pode estar desatualizado.
+2. Identifique o responsável atual, o estado da missão, os limites autorizados e a próxima ação.
+   Se outro agente ainda estiver executando, espere ou coordene a transferência explicitamente na
+   Issue; uma branch/worktree não pode ter dois executores não coordenados.
+3. Para executar localmente, use `git worktree list`, `git status --short --branch`,
+   `git rev-parse HEAD` e `git fetch origin` (quando há acesso ao remoto). Confirme a worktree,
+   branch, SHA e divergência da base/remoto antes de editar. Preserve arquivos não commitados;
+   não faça reset, checkout destrutivo, merge, rebase ou publicação para “corrigir” divergência.
+   Se não houver checkout, prepare uma worktree exclusiva conforme o runbook quando autorizado.
+4. Se o HEAD estiver publicado, um agente remoto pode recuperar o código pelo SHA. Se existir
+   commit somente local ou alteração não commitada, o próximo executor precisa de acesso à
+   worktree correta ou de publicação explicitamente autorizada. Não invente acesso, não force
+   push e não copie arquivos de ambiente. Revisão remota de um checkpoint não é revisão do código
+   local que ele descreve.
+5. Registre a transferência na Issue (responsável, estado e SHA efetivamente verificado) antes de
+   iniciar implementação. Indique em uma frase o próximo passo e a validação planejada; preserve
+   as autorizações já concedidas somente no escopo original. Se a missão estiver concluída,
+   bloqueada ou aguardando decisão, informe isso em vez de reiniciá-la por conta própria.
+6. Não reabra decisões já registradas em ADR sem justificar a mudança e seguir a governança.
+
+## Revisão proporcional ao risco e uso eficiente de créditos
+
+A constituição exige validação de toda saída de IA. Isso não significa executar duas IAs em
+toda tarefa; adote a revisão mínima suficiente para o risco real, não para o tamanho do diff.
+
+| Risco | Exemplos | Validação e revisão |
+|---|---|---|
+| Baixo | Texto, documentação rotineira, ajustes visuais sem comportamento | Um agente; conferir diff, conteúdo e testes aplicáveis |
+| Médio | Endpoint, regra de negócio, refatoração localizada | Um agente; testes direcionados e revisão pontual se complexidade ou evidência exigir |
+| Alto | Autenticação, autorização, dados, pagamentos, migrations, controles de isolamento | Revisão independente direcionada além das validações aplicáveis |
+| Crítico | Alterações sensíveis em produção, permissões privilegiadas, operações destrutivas | Revisão independente e autorização humana específica antes da operação |
+
+Se houver dúvida no risco, conflito com ADR, falha ou resultado inconclusivo, eleve a revisão.
+Requisitos mais estritos da constituição, ADRs e instruções do proprietário prevalecem.
+A revisão independente pode ser feita por outro agente ou humano; não exige consumir créditos
+de dois agentes quando uma revisão humana adequada já satisfaz o requisito.
+
+- Um executor por missão, salvo divisão explícita em atividades independentes e worktrees próprias.
+- Consulte primeiro Issue/checkpoint/ADR; leia os arquivos relevantes, não o repositório inteiro
+  por padrão. Referencie evidências existentes em vez de repetir relatórios extensos.
+- Em uma correção após revisão, revise o diff desde o SHA revisado e as regressões pertinentes;
+  não repita suites ou auditorias completas sem motivo técnico. Se o risco do novo diff mudar,
+  amplie a validação apenas na medida necessária.
+- Validações automatizadas não são substituídas por uma opinião de IA; falha/queda não conta
+  como aprovação. Não omita testes aplicáveis por economia. Documente validação não executada,
+  risco residual e comando pendente; aceite de risco duradouro exige aprovação humana.
+- Ao atingir limite de custo/créditos ou receber interrupção, deixe checkpoint e pause; não
+  recomece toda a análise com outro agente, nem suponha transferência automática. O proprietário
+  ou futuro orquestrador atribui o próximo executor. Não há fallback automático nesta fase.
 
 ## Conflitos entre missões simultâneas
 
