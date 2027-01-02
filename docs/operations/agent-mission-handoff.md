@@ -36,9 +36,15 @@ necessidade de operação multiagente.
   evite o mesmo recurso ou coordene o uso.
 - Um agente não modifica a branch, o worktree ou os commits de outra missão em andamento sem
   coordenação explícita registrada na Issue ou no PR correspondente.
-- Nenhum agente realiza merge para `main` ou deploy direto/indireto em qualquer ambiente por conta própria; essas ações
-  exigem aprovação humana explícita, mesmo quando toda a validação técnica (lint, testes,
-  build) foi executada com sucesso. Antes de push/PR/merge, checar gatilhos de publicação.
+- Siga a autorização permanente de Git do [ADR 0015](../decisions/0015-routine-git-autonomy.md):
+  operações rotineiras, CI e previews não produtivos previstos não exigem aprovação a cada
+  comando. Merge por PR exige revisão proporcional ao risco, CI aplicável aprovado no HEAD
+  atual, base verificada e ausência de bloqueios.
+- Antes de push/PR/merge, confira gatilhos e destinos reais de publicação. Deploy produtivo
+  direto/indireto, deploy manual ou em ambiente compartilhado, operações destrutivas, mudanças
+  de infraestrutura/permissões e ativação de integrações externas exigem autorização específica.
+  Atualmente a Vercel publica produção ao atualizar `main`, inclusive em mudanças documentais;
+  não faça merge sem a aprovação desse efeito. Em caso de dúvida, pause.
 - Migrations e alterações em banco compartilhado/produção exigem autorização específica;
   seguir as restrições de [desenvolvimento local](local-development.md).
 
@@ -107,7 +113,8 @@ automaticamente acessíveis ao outro.
    Se não houver checkout, prepare uma worktree exclusiva conforme o runbook quando autorizado.
 4. Se o HEAD estiver publicado, um agente remoto pode recuperar o código pelo SHA. Se existir
    commit somente local ou alteração não commitada, o próximo executor precisa de acesso à
-   worktree correta ou de publicação explicitamente autorizada. Não invente acesso, não force
+   worktree correta ou de publicação coberta pela autorização Git vigente, após conferir
+   escopo, ownership e gatilhos. Não invente acesso, não force
    push e não copie arquivos de ambiente. Revisão remota de um checkpoint não é revisão do código
    local que ele descreve.
 5. Registre a transferência na Issue (responsável, estado e SHA efetivamente verificado) antes de

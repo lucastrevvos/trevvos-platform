@@ -57,8 +57,9 @@ módulo, se houver — essas áreas exigem ADR conforme AGENTS.md. -->
 <!--
 Publicar esta branch ou abrir/atualizar este PR pode disparar workflows automaticamente (ex.:
 preview da Vercel, CI de backend). Liste o que você verificou que dispara a partir deste push/PR
-antes de publicá-lo, e confirme que nenhum deploy de produção ou `workflow_dispatch` manual foi
-acionado sem autorização explícita.
+antes de publicá-lo. Diferencie CI, preview não produtivo, publicação de imagem e deploy real;
+verifique também os efeitos de merge e registre o destino, o SHA e a aprovação específica
+quando necessária. Veja o ADR 0015.
 -->
 
 ## Instruções de continuidade
@@ -72,11 +73,15 @@ outro ou afeta o plano de reconciliação de main — reverifique os números de
 citá-los, eles mudam a cada push.
 -->
 
-## Aprovação de deploy
+## Autorização Git e gate de publicação
 
-- [ ] Esta mudança **não** aciona nenhum deploy (produção ou desenvolvimento), ou
-- [ ] Esta mudança pode acionar deploy/publicação (direta ou indiretamente, ex.: preview) e foi
-      explicitamente aprovada por um humano para isso (nome/data abaixo)
+- [ ] Push/PR cobertos pela autonomia Git do ADR 0015; gatilhos e destinos conferidos.
+- [ ] Revisão proporcional ao risco e CI aplicável aprovados para o HEAD a mesclar; base
+      revalidada, sem bloqueios ou regressões.
+- [ ] Merge não aciona deploy que exija autorização específica, ou a aprovação humana desse
+      efeito está registrada (link, escopo e data abaixo).
 
-<!-- Nenhum agente deve mesclar para main, disparar workflow_dispatch de deploy, nem publicar
-algo que dispare deploy/preview indesejado, sem essa aprovação explícita. -->
+<!-- Marque apenas o que foi verificado. Se CI não se aplica pelos filtros de caminhos,
+registre a justificativa e as verificações executadas. Se o merge aciona produção (inclusive
+Vercel automática), deploy manual/compartilhado ou outro efeito sensível, não mescle até
+obter autorização específica. Autonomia Git não autoriza esses efeitos. -->

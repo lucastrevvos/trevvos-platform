@@ -2,7 +2,10 @@
 
 Este documento é um plano. Nenhuma etapa dele foi executada na missão TREVVOS-AGENTS-002 — essa
 missão apenas o registra, por restrição explícita de não realizar merge para `main`, não fazer
-deploy e não executar operações destrutivas. Execução depende de aprovação humana explícita.
+deploy e não executar operações destrutivas. As restrições dessa missão são históricas.
+Para operações Git futuras, vale a autonomia delimitada pelo [ADR 0015](../decisions/0015-routine-git-autonomy.md);
+a estratégia arquitetural de reconciliação e a publicação produtiva continuam sujeitas a
+aprovação específica.
 
 > **Correção pós-revisão:** a versão anterior deste documento descrevia `main` como congelada em
 > `7d12bf1` com 0 commits exclusivos e a linha de feature com 52 commits exclusivos. Uma revisão
@@ -94,7 +97,7 @@ CI` e **`Backend Deploy`**, todos com conclusão `success`. Ou seja:
   deployment; isso permanece válido e não foi verificado para o ambiente atual de
   `rg-trevvos-dev` nesta missão.
 
-## Abordagem proposta (para aprovação humana — não executar sem ela)
+## Abordagem proposta (estratégia sujeita a aprovação humana)
 
 1. **Mapear precisamente os commits exclusivos de cada lado** com os comandos da seção acima,
    imediatamente antes de qualquer ação — não reaproveitar os números deste documento sem
@@ -112,9 +115,10 @@ CI` e **`Backend Deploy`**, todos com conclusão `success`. Ou seja:
    continua restrito ao ambiente de desenvolvimento, ou levantar explicitamente se existe (ou é
    necessário criar) um ambiente de produção separado, com gate técnico (`environment` com
    revisores obrigatórios no GitHub) em vez de depender só de convenção documentada.
-6. **Aprovação humana explícita para a integração em si e para qualquer deploy**, inclusive em
-   ambiente de desenvolvimento — nenhum agente deve tratar os passos 1–5 como autorização
-   implícita.
+6. **Aplicar o ADR 0015**: a autonomia Git cobre a integração rotineira conforme estratégia
+   aprovada, após revisão e CI. Deploy produtivo direto/indireto, deploy manual ou compartilhado
+   e demais efeitos sensíveis continuam sujeitos à autorização específica; o merge em `main`
+   atualmente publica produção na Vercel.
 7. **Depois da integração**, reverificar se `AGENTS.md`/`README.md` ainda descrevem o estado
    real (eles podem já estar desatualizados pelo tempo que passar entre esta missão e a
    execução) e comunicar o novo estado via Issue/PR, conforme o
