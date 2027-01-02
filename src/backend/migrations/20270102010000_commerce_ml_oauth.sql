@@ -8,13 +8,17 @@ CREATE TABLE commerce.ml_oauth_attempts (
   code_box bytea,
   verifier_box bytea NOT NULL,
   expires_at timestamptz NOT NULL,
-  UNIQUE (organization_id, user_id, session_id)
+  UNIQUE (organization_id, user_id, session_id),
+  -- A pending attempt ends with the membership, including account deletion.
+  FOREIGN KEY (organization_id, user_id)
+    REFERENCES commerce.organization_members (organization_id, user_id) ON DELETE CASCADE
 );
 CREATE INDEX ml_attempt_expiry ON commerce.ml_oauth_attempts (expires_at);
 
 CREATE TABLE commerce.ml_connections (
   organization_id uuid PRIMARY KEY REFERENCES commerce.organizations(id),
   seller_id text NOT NULL UNIQUE,
+  -- No foreign key: the connection belongs to the organization and outlives this member.
   connected_by uuid NOT NULL,
   connected_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL,

@@ -8,8 +8,9 @@ O backend .NET foi arquivado em [`legacy/dotnet`](legacy/dotnet/README.md). O ba
 uma aplicação **NestJS + TypeScript sobre PostgreSQL sem ORM** (migrations via `dbmate`) em
 `src/backend`, construída e evoluída desde a Missão 04.1: identidade (Google OIDC, JWT, sessões
 renováveis — [ADR 0011](docs/decisions/0011-trevvos-identity-v1.md)), ofertas coletivas,
-insights de mercado e o módulo Commerce (organizações, catálogo, estoque). Canais e OAuth do
-Mercado Livre permanecem em branch de feature — [ADR 0012](https://github.com/lucastrevvos/trevvos-platform/blob/d7778f6da3b0b4b50672c3b8c0a46ee00f3891b4/docs/decisions/0012-commerce-mercado-livre-oauth.md).
+insights de mercado e o módulo Commerce (organizações, catálogo, estoque). A conexão
+OAuth com o Mercado Livre existe desligada por padrão — [ADR 0012](docs/decisions/0012-commerce-mercado-livre-oauth.md),
+ainda proposto.
 
 A restrição original de construir esse backend manualmente pelo Método DECA (ADR 0008) foi
 superada pelos fatos e formalmente encerrada pelo
@@ -20,8 +21,8 @@ já constroem o backend sob as regras de [`AGENTS.md`](AGENTS.md) e da
 **`main` e as branches de feature divergiram de forma independente**, não em uma relação de
 "main congelada, tudo em branch". `main` já contém o backend e a evolução mais recente de
 registros privados, privacidade e painel administrativo do KM One, incluindo login Google isolado
-em DEV (PR #43); canais de venda e OAuth do Mercado Livre permanecem na branch
-`feat/commerce-006-oauth`. Verifique a
+em DEV (PR #43); o OAuth do Mercado Livre foi integrado pela TC-007 (Issue #65).
+Verifique a
 divergência real antes de qualquer afirmação sobre o estado de `main` — consulte o
 [plano de reconciliação de `main`](docs/operations/main-reconciliation-plan.md), cujos números
 devem ser reconferidos a cada consulta, não citados de memória.
