@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -94,19 +94,51 @@ test('creates a short-lived certificate for the host', () => {
   assert.ok(Date.parse(parsed.validTo) - Date.now() < 3 * 864e5);
 });
 
-const profiles = () => readdirSync(tmpdir()).filter((name) => name.startsWith('trevvos-commerce-qa-')).sort();
+/**
+ * Points the temporary directory to a new one, used only by the caller. Other sessions keep theirs.
+ * The end is not recursive on purpose: anything left there is a failure to report, not to delete.
+ */
+function ownTemp() {
+  const own = mkdtempSync(join(tmpdir(), 'trevvos-qa-test-'));
+  const names = ['TEMP', 'TMP', 'TMPDIR'];
+  const previous = names.map((name) => process.env[name]);
+  for (const name of names) process.env[name] = own;
+  return {
+    own,
+    dispose() {
+      names.forEach((name, index) => {
+        if (previous[index] === undefined) delete process.env[name];
+        else process.env[name] = previous[index];
+      });
+      rmdirSync(own);
+    },
+  };
+}
 const missing = async () => { throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }); };
-const denied = async () => { throw Object.assign(new Error('EPERM: secret path'), { code: 'EPERM' }); };
+/** Refuses the removal and remembers the exact profile, the only path a test may delete. */
+function denied() {
+  const refused = [];
+  return {
+    async remove(profile) {
+      refused.push(profile);
+      throw Object.assign(new Error('EPERM: secret path'), { code: 'EPERM' });
+    },
+    clean() {
+      for (const profile of refused) rmSync(profile, { recursive: true });
+      return refused.length;
+    },
+  };
+}
 // Node refuses the browser flags and exits at once, which stands for a browser being closed.
 const closing = { executable: process.execPath };
 const listening = () => new Promise((done) => {
   const socket = connect(443, '127.0.0.1', () => { socket.destroy(); done(true); }).once('error', () => done(false));
 });
 
-test('opens the browser only with a current certificate for exactly this host', () => {
+test('opens the browser only with a current certificate for exactly this host', (context) => {
+  context.after(ownTemp().dispose); // fails if a profile was created
   const { cert } = certificate('qa.test');
   assertCertificate(cert, 'qa.test');
-  const before = profiles();
   for (const host of ['other.test', 'sub.qa.test', 'test']) {
     assert.throws(() => openBrowser({ host, cert, url: 'https://qa.test/' }, closing), /not valid only for/, host);
   }
@@ -116,7 +148,6 @@ test('opens the browser only with a current certificate for exactly this host', 
   } finally {
     mock.timers.reset();
   }
-  assert.deepEqual(profiles(), before, 'no profile is created');
 });
 
 test('tries to stop everything and reports each failure without details', async () => {
@@ -136,7 +167,8 @@ test('tries to stop everything and reports each failure without details', async 
   await stopAll({ second: steps.second });
 });
 
-test('removes the browser profile, or says that it remains', async () => {
+test('removes the browser profile, or says that it remains', async (context) => {
+  context.after(ownTemp().dispose);
   const { cert } = certificate('qa.test');
   const target = { host: 'qa.test', cert, url: 'https://qa.test/' };
   const normal = openBrowser(target, closing);
@@ -144,35 +176,69 @@ test('removes the browser profile, or says that it remains', async () => {
   await normal.close();
   assert.ok(!existsSync(normal.profile));
 
-  const failing = openBrowser(target, { ...closing, remove: denied });
+  const refusal = denied();
+  const failing = openBrowser(target, { ...closing, remove: refusal.remove });
   try {
     await assert.rejects(failing.close(), (error) => /was NOT removed/.test(error.message) && !/secret|[\\/]/.test(error.message));
     assert.ok(existsSync(failing.profile));
   } finally {
-    rmSync(failing.profile, { recursive: true, force: true });
+    assert.equal(refusal.clean(), 1);
+  }
+});
+
+test('keeps the profile of a parallel session', async () => {
+  const shared = ownTemp(); // stands for the temporary directory that the sessions share
+  const parallel = join(shared.own, 'trevvos-commerce-qa-parallel');
+  const file = join(parallel, 'session');
+  try {
+    const test = ownTemp();
+    const refusal = denied();
+    const { cert } = certificate('qa.test');
+    const browser = openBrowser({ host: 'qa.test', cert, url: 'https://qa.test/' }, { ...closing, remove: refusal.remove });
+    // The other session starts after this one, so time cannot tell them apart.
+    mkdirSync(parallel);
+    writeFileSync(file, 'parallel');
+    await assert.rejects(browser.close(), /was NOT removed/);
+    assert.equal(refusal.clean(), 1);
+    test.dispose();
+    assert.ok(!existsSync(browser.profile) && !existsSync(test.own));
+    assert.equal(tmpdir(), shared.own);
+    assert.equal(readFileSync(file, 'utf8'), 'parallel');
+
+    const leftover = ownTemp();
+    const unexpected = join(leftover.own, 'trevvos-commerce-qa-unexpected');
+    mkdirSync(unexpected);
+    assert.throws(leftover.dispose, 'something left is reported');
+    assert.ok(existsSync(unexpected), 'and it is not deleted');
+    rmdirSync(unexpected);
+    rmdirSync(leftover.own);
+  } finally {
+    rmSync(file, { force: true });
+    if (existsSync(parallel)) rmdirSync(parallel);
+    shared.dispose();
   }
 });
 
 test('ends the probe with an error when the profile remains', { skip: process.platform !== 'win32' }, async (context) => {
+  context.after(ownTemp().dispose); // fails if any run leaves a profile
   const log = context.mock.method(console, 'log', () => {});
   const error = context.mock.method(console, 'error', () => {});
   const text = (spy) => spy.mock.calls.map((call) => call.arguments.join(' ')).join('\n');
-  const before = profiles();
 
   assert.equal(await execute(['probe'], { resolveHost: missing, browser: closing }), 0);
   assert.match(text(log), /profile was removed/);
   assert.equal(text(error), '');
-  assert.deepEqual(profiles(), before);
 
   log.mock.resetCalls();
+  const refusal = denied();
   try {
-    assert.equal(await execute(['probe'], { resolveHost: missing, browser: { ...closing, remove: denied } }), 1);
+    assert.equal(await execute(['probe'], { resolveHost: missing, browser: { ...closing, remove: refusal.remove } }), 1);
     assert.match(text(error), /was NOT removed/);
     assert.doesNotMatch(text(error), /secret|EPERM/);
     assert.doesNotMatch(text(log), /was removed/);
     assert.equal(await listening(), false, 'the callback stops anyway');
   } finally {
-    for (const name of profiles().filter((entry) => !before.includes(entry))) rmSync(join(tmpdir(), name), { recursive: true });
+    assert.equal(refusal.clean(), 1);
   }
 
   log.mock.resetCalls();
@@ -181,5 +247,4 @@ test('ends the probe with an error when the profile remains', { skip: process.pl
   assert.match(text(error), /browser did not open/);
   assert.doesNotMatch(text(log), /was removed/);
   assert.equal(await listening(), false);
-  assert.deepEqual(profiles(), before);
 });
