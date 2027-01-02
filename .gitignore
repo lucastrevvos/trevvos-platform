@@ -27,3 +27,6 @@ Thumbs.db
 
 # TypeScript incremental compilation
 *.tsbuildinfo
+
+# Local mission environment (ADR 0014)
+/.mission/
