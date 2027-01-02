@@ -2,9 +2,11 @@
 
 ## Estado
 
-**Proposto.** O aceite aguarda a revisão independente da integração TC-007 (Issue #65).
+Aceito em 01/01/2027 por [decisão expressa do proprietário](https://github.com/lucastrevvos/trevvos-platform/issues/65#issuecomment-8295423266), na missão TC-007, após [revisão independente favorável](https://github.com/lucastrevvos/trevvos-platform/issues/65#issuecomment-8295372248) do commit `612c5cc`. Evidências da integração no [checkpoint](https://github.com/lucastrevvos/trevvos-platform/issues/65#issuecomment-8295274493).
 
-## Decisão proposta
+**Ressalvas:** o aceite cobre o desenho e a integração do código, não a ativação do canal. O OAuth continua desligado. Ativá-lo exige autorização específica, homologação com vendedor de teste, a migration aplicada no ambiente e permissões de banco próprias, que o PR #59 não concede.
+
+## Decisão
 
 O Commerce reaproveita o Identity para autenticar o proprietário. O OAuth do Mercado Livre autoriza o acesso aos anúncios da loja. O fluxo está desligado por padrão e não altera o login do KM One.
 

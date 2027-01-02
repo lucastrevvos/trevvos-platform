@@ -51,7 +51,7 @@ a [constituição do Spec Kit](.specify/memory/constitution.md) tem precedência
   deploy/preview sem autorização explícita. A Vercel publica previews de branches e pode publicar
   produção automaticamente ao atualizar `main`.
 - Respeite os ADRs 0009–0011 e as decisões do produto em escopo. O [ADR 0012 do Commerce](docs/decisions/0012-commerce-mercado-livre-oauth.md)
-  ainda é uma proposta: o código está desligado por padrão, e ativá-lo exige autorização específica.
+  foi aceito, mas o canal continua desligado por padrão, e ativá-lo exige autorização específica.
 - Para KM One Admin, leia os [limites de acesso e suporte](docs/decisions/20261231-kmone-admin.md),
   a [decisão de login isolado](docs/decisions/20261231-kmone-admin-login.md) e o
   [runbook do painel](src/frontend/trevvos-admin/README.md). Não execute ativação, alterações

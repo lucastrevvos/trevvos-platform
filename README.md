@@ -9,8 +9,7 @@ uma aplicação **NestJS + TypeScript sobre PostgreSQL sem ORM** (migrations via
 `src/backend`, construída e evoluída desde a Missão 04.1: identidade (Google OIDC, JWT, sessões
 renováveis — [ADR 0011](docs/decisions/0011-trevvos-identity-v1.md)), ofertas coletivas,
 insights de mercado e o módulo Commerce (organizações, catálogo, estoque). A conexão
-OAuth com o Mercado Livre existe desligada por padrão — [ADR 0012](docs/decisions/0012-commerce-mercado-livre-oauth.md),
-ainda proposto.
+OAuth com o Mercado Livre existe desligada por padrão — [ADR 0012](docs/decisions/0012-commerce-mercado-livre-oauth.md).
 
 A restrição original de construir esse backend manualmente pelo Método DECA (ADR 0008) foi
 superada pelos fatos e formalmente encerrada pelo
