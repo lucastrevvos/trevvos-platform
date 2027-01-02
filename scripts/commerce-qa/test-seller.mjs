@@ -17,6 +17,17 @@ const API = 'https://api.mercadolibre.com';
 const SITE = 'MLB';
 // The provider maps POST to this scope. Without the parameter, it grants everything the application has.
 const SCOPE = 'write';
+// Accepted by the owner on Issue #68, only for the test application and only to create the test seller:
+// the provider answered this exact set to a request for "write". Any other set is refused.
+export const EXCEPTION = {
+  clientId: '5143600153406833',
+  scopes: [
+    'offline_access', 'read', 'write',
+    'urn:global:admin:info:/read-only', 'urn:global:admin:info:/read-write',
+    'urn:global:admin:oauth:/read-only', 'urn:global:admin:oauth:/read-write',
+    'urn:global:admin:users:/read-only',
+  ],
+};
 const REVIEW = 'Review the access of the test application in the owner account, under authorized applications.';
 const USAGE = `Usage: node scripts/commerce-qa/test-seller.mjs create --ml-client-id <id> [--host <name>]
        node scripts/commerce-qa/test-seller.mjs show
@@ -191,9 +202,11 @@ function diagnose({ failure, status, data }) {
   return `HTTP ${status}, ${code ?? 'code not recognized'}`;
 }
 
+const sameSet = (left, right) => left.length === right.length && left.every((value) => right.includes(value));
+
 const filled = (value) => typeof value === 'string' && value.trim() !== '';
 
-async function exchange(request, { clientId, redirect }, secret, { code, verifier }) {
+async function exchange(request, { clientId, redirect }, secret, { code, verifier }, log) {
   const result = await attempt(request, 'POST', '/oauth/token', {
     form: {
       grant_type: 'authorization_code', client_id: clientId, client_secret: secret, code, redirect_uri: redirect, code_verifier: verifier,
@@ -206,10 +219,14 @@ async function exchange(request, { clientId, redirect }, secret, { code, verifie
     throw new MissionError(`Mercado Livre did not return a valid token (${reason}). No test seller was requested.`);
   }
   const granted = filled(scope) ? [...new Set(scope.trim().split(/\s+/))] : [];
-  if (granted.length !== 1 || granted[0] !== SCOPE || refresh) {
+  const minimum = sameSet(granted, [SCOPE]) && !refresh;
+  const excepted = clientId === EXCEPTION.clientId && sameSet(granted, EXCEPTION.scopes);
+  if (!minimum && !excepted) {
     const names = granted.filter((name) => /^[\w:./-]{1,80}$/.test(name)).slice(0, 10).join(' ') || 'not informed';
-    throw new MissionError(`The permissions are not exactly "${SCOPE}" (granted: ${names}${refresh ? '; with offline access' : ''}). No test seller was requested. Stop and ask for a decision on the Issue.`);
+    throw new MissionError(`The permissions are neither exactly "${SCOPE}" nor the accepted exception (granted: ${names}${refresh ? '; with offline access' : ''}). No test seller was requested. Stop and ask for a decision on the Issue.`);
   }
+  if (excepted) log('The provider granted more than requested: exactly the set accepted on Issue #68. Only the steps of this command use it.');
+  // The refresh token is dropped here: it is never returned, stored or used.
   return { token, userId: String(userId) };
 }
 
@@ -263,7 +280,7 @@ export async function create(options, {
     log('Sign in with the OWNER account and authorize only the test application. The browser closes by itself.');
     const code = await authorize(options, { ...browser, open });
     proceed();
-    const grant = await exchange(request, options, secret, code);
+    const grant = await exchange(request, options, secret, code, log);
     const isNew = await isNewGrant(request, grant, options.clientId, () => performance.now() - begin);
 
     let failure;

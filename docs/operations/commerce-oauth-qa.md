@@ -110,12 +110,14 @@ este usuário; `test-seller.mjs show` as mostra de novo. Outros programas do mes
   - `invalid_operator_user_id`: a conta é de colaborador, não a principal;
   - `no answer`: falha de rede. Nos demais casos, pare e registre.
 - **Permissões:** o comando pede só `write`, que o provedor associa a POST, e não pede leitura nem acesso
-  offline. Antes de criar, confere o que foi concedido. Se aparecer `The permissions are not exactly "write"`,
-  nada foi criado: pare e registre na Issue. Não mude o aplicativo no DevCenter por conta própria.
+  offline. Na prática, o provedor ignorou o pedido e devolveu também leitura, acesso offline e permissões
+  administrativas. O proprietário [aceitou esse conjunto exato](https://github.com/lucastrevvos/trevvos-platform/issues/68#issuecomment-8309584388),
+  só para o aplicativo de teste e só para criar este vendedor. O refresh token é descartado. Qualquer outro
+  conjunto é recusado: com `The permissions are neither ...`, nada foi criado. Pare e registre na Issue. Não mude o aplicativo no DevCenter por conta própria.
 - **`The authorization ... MAY REMAIN`:** o processo parou depois do consentimento, sem pedir o vendedor.
   Revise o aplicativo nas autorizações da conta. Remova só se ela nunca o tinha autorizado antes.
-- Sem leitura, a consulta da autorização pode ser recusada. Nesse caso, `REVOKE` não é oferecido e a revisão
-  também é manual.
+- Se `REVOKE` não for oferecido, ou falhar, remova o acesso do aplicativo manualmente ao terminar. Não deixe
+  essa autorização ativa. Antes de tentar de novo, confira se não restou uma da tentativa anterior.
 - Ctrl+C cancela com segurança. Não feche a janela do terminal durante o processo.
 - Depois, use apenas o vendedor de teste na homologação, nunca a conta do proprietário.
 

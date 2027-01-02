@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { CALLBACK, PORTS, checkSecret } from './qa.mjs';
-import { create, createStore, execute, isNewGrant, parseOptions, requestSeller } from './test-seller.mjs';
+import { EXCEPTION, create, createStore, execute, isNewGrant, parseOptions, requestSeller } from './test-seller.mjs';
 
 // Another port, so this file can run at the same time as the launcher tests.
 PORTS.callback = 20443;
@@ -30,13 +30,13 @@ function memoryStore() {
 const issued = { access_token: 'qa-access', user_id: 555, scope: 'write' };
 
 /** Fake provider. Any address or method outside the procedure fails the test. */
-function provider({ create: reply = () => Response.json(seller, { status: 201 }), created = new Date(), revoke = 200, token, grants } = {}) {
+function provider({ create: reply = () => Response.json(seller, { status: 201 }), created = new Date(), revoke = 200, token, grants, clientId = '123' } = {}) {
   const calls = [];
   const routes = {
     'POST /oauth/token': token ?? (() => Response.json(issued)),
-    'GET /users/555/applications': grants ?? (() => Response.json([{ app_id: '123', date_created: created.toISOString() }], { headers: { date: new Date().toUTCString() } })),
+    'GET /users/555/applications': grants ?? (() => Response.json([{ app_id: clientId, date_created: created.toISOString() }], { headers: { date: new Date().toUTCString() } })),
     'POST /users/test_user': reply,
-    'DELETE /users/555/applications/123': () => Response.json({}, { status: revoke }),
+    [`DELETE /users/555/applications/${clientId}`]: () => Response.json({}, { status: revoke }),
   };
   const request = async (url, init) => {
     assert.ok(url.startsWith('https://api.mercadolibre.com/'), url);
@@ -85,9 +85,9 @@ function person({ CREATE = true, REVOKE = true } = {}) {
   };
 }
 
-async function run({ ui = person(), api = provider(), tab = browser(), store = memoryStore() } = {}) {
+async function run({ ui = person(), api = provider(), tab = browser(), store = memoryStore(), clientId = '123' } = {}) {
   const output = [];
-  const error = await create(options, { ui, store, request: api.request, resolveHost, limit: 5000, open: tab.open, log: (line) => output.push(line) })
+  const error = await create({ ...options, clientId }, { ui, store, request: api.request, resolveHost, limit: 5000, open: tab.open, log: (line) => output.push(line) })
     .then(() => undefined, (reason) => reason);
   return { error, ui, api, tab, store, text: [...output, error?.message ?? ''].join('\n') };
 }
@@ -162,6 +162,44 @@ test('stops and points to the authorization unless the token has exactly the min
     assert.deepEqual(api.names(), ['POST /oauth/token'], name);
     assert.deepEqual(ui.seen.questions, [], name);
     assert.equal(store.state.marker, false, name);
+  }
+});
+
+// The answer of the real attempt, with fictitious tokens.
+const observed = 'offline_access read urn:global:admin:info:/read-only urn:global:admin:info:/read-write urn:global:admin:oauth:/read-only urn:global:admin:oauth:/read-write urn:global:admin:users:/read-only write';
+const excepted = (scope, clientId = EXCEPTION.clientId) => run({
+  clientId, api: provider({ clientId, token: () => Response.json({ ...issued, scope, refresh_token: 'qa-refresh' }) }),
+});
+
+test('accepts the exact set that the owner accepted and drops the refresh token', windows, async () => {
+  const { error, api, store, ui, text, tab } = await excepted(observed);
+  assert.equal(error, undefined);
+  assert.equal(tab.seen.url.searchParams.get('scope'), 'write', 'the request stays minimal');
+  assert.match(text, /exactly the set accepted on Issue #68/);
+  assert.deepEqual(api.names(), [
+    'POST /oauth/token', 'GET /users/555/applications', 'POST /users/test_user', `DELETE /users/555/applications/${EXCEPTION.clientId}`,
+  ], 'one creation and no other administrative call');
+  assert.ok(!api.calls.some(({ init }) => /qa-refresh|refresh_token/.test(JSON.stringify(init.headers) + String(init.body ?? ''))));
+  assert.doesNotMatch(JSON.stringify([store.state, ui.seen]), /qa-refresh|qa-access/);
+  assert.doesNotMatch(text, secrets);
+});
+
+test('refuses any other set, even one close to the accepted exception', windows, async () => {
+  const cases = {
+    'without write': [observed.replace(/ write$/, '')],
+    'unknown extra': [`${observed} urn:global:admin:users:/read-write`],
+    'write replaced': [observed.replace(/ write$/, ' writes')],
+    'one missing': [observed.replace('read ', '')],
+    'repeated instead of missing': [observed.replace('read ', 'write ')],
+    'another application': [observed, '123'],
+  };
+  for (const [name, args] of Object.entries(cases)) {
+    const { error, api, store, text } = await excepted(...args);
+    assert.match(error.message, /neither exactly "write" nor the accepted exception/, name);
+    assert.match(text, /MAY REMAIN/, name);
+    assert.deepEqual(api.names(), ['POST /oauth/token'], name);
+    assert.equal(store.state.marker, false, name);
+    assert.doesNotMatch(text, secrets, name);
   }
 });
 
