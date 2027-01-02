@@ -62,7 +62,7 @@ export function Connected() {
     catch { setError('Sessão local encerrada. Não foi possível confirmar a revogação no servidor.'); }
     finally { setSession(undefined); setLeaving(false); }
   }
-  if (session && !leaving) return <App remote={session.api} logout={logout}/>;
+  if (session && !leaving) return <App marketplace={session.marketplace} remote={session.api} logout={logout}/>;
   return <main className="panel" style={{ maxWidth: 460, margin: '12vh auto', padding: 32 }}>
     <h1>Trevvos Commerce</h1>
     <p>{leaving ? 'Encerrando sessão…' : 'API local · Entre com sua conta de teste.'}</p>

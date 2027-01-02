@@ -7,10 +7,11 @@ export type CommercePermission =
   | 'catalog:read'
   | 'catalog:write'
   | 'inventory:read'
+  | 'channels:connect'
   | 'inventory:write';
 
 const permissions: Record<CommerceRole, readonly CommercePermission[]> = {
-  owner: ['organization:read', 'members:read', 'members:manage', 'catalog:read', 'catalog:write', 'inventory:read', 'inventory:write'],
+  owner: ['channels:connect', 'organization:read', 'members:read', 'members:manage', 'catalog:read', 'catalog:write', 'inventory:read', 'inventory:write'],
   admin: ['organization:read', 'members:read', 'catalog:read', 'catalog:write', 'inventory:read', 'inventory:write'],
   member: ['organization:read', 'catalog:read', 'inventory:read'],
 };
