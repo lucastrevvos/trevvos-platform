@@ -47,9 +47,10 @@ a [constituição do Spec Kit](.specify/memory/constitution.md) tem precedência
   deste arquivo, não um controle técnico — o job `deploy` não declara `environment` no GitHub
   Actions, então nada impede tecnicamente um agente com permissão de disparar o workflow de
   fazê-lo sozinho. Trate a regra como vinculante por convenção até que exista um controle
-  técnico equivalente, e nunca disparar `workflow_dispatch` de deploy, nem publicar via push/PR ou merge que acione
-  deploy/preview sem autorização explícita. A Vercel publica previews de branches e pode publicar
-  produção automaticamente ao atualizar `main`.
+  técnico equivalente. Não dispare `workflow_dispatch` de deploy sem autorização específica.
+  O workflow permite também publicação de imagem (sem deploy) por dispatch de branches Flow
+  explicitamente listadas no YAML. A Vercel publica previews de branches e publica produção
+  automaticamente ao atualizar `main`; confira os gatilhos antes de qualquer publicação.
 - Respeite os ADRs 0009–0011 e as decisões do produto em escopo. O [ADR 0012 do Commerce](https://github.com/lucastrevvos/trevvos-platform/blob/d7778f6da3b0b4b50672c3b8c0a46ee00f3891b4/docs/decisions/0012-commerce-mercado-livre-oauth.md) está na branch de feature e não implica integração na `main`.
 - Para KM One Admin, leia os [limites de acesso e suporte](docs/decisions/20261231-kmone-admin.md),
   a [decisão de login isolado](docs/decisions/20261231-kmone-admin-login.md) e o
@@ -74,9 +75,20 @@ a [constituição do Spec Kit](.specify/memory/constitution.md) tem precedência
   as aprovações humanas e os testes aplicáveis continuam vinculantes.
 - Abra PRs usando o [template padrão](.github/PULL_REQUEST_TEMPLATE.md), preenchendo critérios
   de aceite, testes executados, riscos e instruções de continuidade.
-- Deploys em qualquer ambiente, inclusive os indiretos, exigem aprovação humana explícita.
-  Nenhum agente deve disparar `workflow_dispatch` de deploy ou mesclar para `main` por conta
-  própria.
+- A [autonomia Git delegada pelo proprietário (ADR 0015)](docs/decisions/0015-routine-git-autonomy.md) permite fetch/pull seguro,
+  branches/worktrees exclusivas, commits, push não destrutivo, abertura/atualização de PRs,
+  CI e previews não produtivos previstos, sem nova autorização por operação, dentro da missão.
+- Merge por PR é autorizado permanentemente após revisão proporcional ao risco, CI aplicável
+  aprovado no HEAD atual, verificação da base e dos gatilhos e resolução de bloqueios. Não
+  ignore proteções, checks, revisão independente exigida ou restrições específicas da missão.
+- Exigem autorização humana específica: operações destrutivas (inclusive force push, exclusões
+  e limpeza de recursos), deploy de produção direto ou automático por push/PR/merge, deploy
+  manual ou em ambiente compartilhado (inclusive DEV), migrations compartilhadas, alterações
+  de infraestrutura/permissões e ativação de integrações externas. Na configuração atual,
+  merge em `main` aciona publicação produtiva da Vercel, mesmo para documentação; aguarde
+  aprovação desse efeito. Se destino ou gatilho for incerto, pause antes de publicar.
+- A delegação não substitui decisões humanas de arquitetura/produto, aprovações de escopo ou
+  bloqueios específicos. Não contorne permissões locais ou técnicas para obter autonomia.
 - `npm run db:migrate`/`db:rollback`/`db:new` chamam `dbmate` diretamente contra o
   `DATABASE_URL` configurado, sem o guard de `db:test:*` (ver [ADR 0010](docs/decisions/0010-isolated-test-database-and-postgresql-limits.md)).
   Antes de rodar qualquer um desses comandos, confirme para qual banco `DATABASE_URL` aponta
