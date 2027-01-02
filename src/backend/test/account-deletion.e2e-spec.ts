@@ -41,7 +41,11 @@ describe('Trevvos account deletion (isolated test database)', () => {
     db = app.get(DatabaseService);
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
 
   afterAll(async () => {
     if (!app) return;
@@ -52,6 +56,7 @@ describe('Trevvos account deletion (isolated test database)', () => {
         await all('DELETE FROM commerce.inventory_balances WHERE organization_id=ANY($1::uuid[])', organizations);
         await all('DELETE FROM commerce.product_variants WHERE organization_id=ANY($1::uuid[])', organizations);
         await all('DELETE FROM commerce.products WHERE organization_id=ANY($1::uuid[])', organizations);
+        await all('DELETE FROM commerce.ml_connections WHERE organization_id=ANY($1::uuid[])', organizations);
         await all('DELETE FROM commerce.organization_members WHERE organization_id=ANY($1::uuid[])', organizations);
         await all('DELETE FROM commerce.organizations WHERE id=ANY($1::uuid[])', organizations);
         await all('DELETE FROM public.collective_offers WHERE driver_id IN (SELECT id FROM public.drivers WHERE user_id=ANY($1::uuid[]))');
@@ -101,7 +106,7 @@ describe('Trevvos account deletion (isolated test database)', () => {
       [sid, id],
     );
     const auth = 'Bearer ' + (await app.get(AccessTokenService).issue(id, sid));
-    const call = (method: 'get' | 'post', url: string, body?: object) => {
+    const call = (method: 'get' | 'post' | 'delete', url: string, body?: object) => {
       const pending = http[method](url).set('Authorization', auth);
       return body ? pending.send(body) : pending;
     };
@@ -237,6 +242,127 @@ describe('Trevvos account deletion (isolated test database)', () => {
     });
     await owner.call('post', path, { confirmation, idToken: await google(owner.subject) }).expect(200);
     await member.call('get', `/commerce/organizations/${body.id}`).expect(200);
+  });
+
+  describe('with Mercado Livre channels', () => {
+    const callback = '/commerce/channels/mercadolivre/oauth/callback';
+    type Person = Awaited<ReturnType<typeof person>>;
+
+    function enable(provider: () => Promise<Response>) {
+      vi.stubEnv('ML_ENABLED', 'true');
+      vi.stubEnv('ML_CLIENT_ID', '123');
+      vi.stubEnv('ML_CLIENT_SECRET', 'fixture');
+      vi.stubEnv('ML_REDIRECT_URI', 'https://example.org' + callback);
+      vi.stubEnv('ML_KEY_HEX', 'b'.repeat(64));
+      vi.stubGlobal('fetch', vi.fn(provider));
+    }
+
+    const grant = (seller: number) =>
+      Response.json({
+        user_id: seller, access_token: 'fixture-access', refresh_token: 'fixture-refresh', expires_in: 21600,
+      });
+
+    /** Creates an organization owned by the first person, with the second as a member. */
+    async function shared(owner: Person, member: Person) {
+      const { body } = await owner.call('post', '/commerce/organizations', { name: 'Canal' }).expect(201);
+      organizations.push(body.id);
+      await db.query(
+        "INSERT INTO commerce.organization_members(organization_id,user_id,role) VALUES ($1,$2,'member')",
+        [body.id, member.id],
+      );
+      return body.id as string;
+    }
+
+    const channel = (organization: string, action: string) =>
+      `/commerce/organizations/${organization}/channels/mercadolivre/${action}`;
+
+    async function start(owner: Person, organization: string) {
+      const { body } = await owner.call('post', channel(organization, 'authorize')).expect(201);
+      return new URL(body.authorizationUrl).searchParams.get('state');
+    }
+
+    async function receipt(state: string | null) {
+      const response = await request(app.getHttpServer())
+        .get(callback)
+        .query({ state, code: 'fixture-code' })
+        .expect(200);
+      return response.body.receipt as string;
+    }
+
+    const transfer = (from: Person, to: Person, organization: string) =>
+      from.call('post', `/commerce/organizations/${organization}/ownership`, { userId: to.id }).expect(204);
+
+    const erase = async (who: Person) =>
+      who.call('post', path, { confirmation, idToken: await google(who.subject) }).expect(200);
+
+    it('removes pending attempts and keeps the connection for the remaining owner', async () => {
+      const seller = Math.floor(Math.random() * 1e12) + 1;
+      enable(async () => grant(seller));
+      const leaving = await person();
+      const next = await person();
+      const outsider = await person();
+      const connected = await shared(leaving, next);
+      const pending = await shared(leaving, next);
+      const unrelated = await shared(next, outsider);
+
+      await leaving
+        .call('post', channel(connected, 'complete'), { receipt: await receipt(await start(leaving, connected)) })
+        .expect(200);
+      const state = await start(leaving, pending);
+      await start(next, unrelated);
+      await transfer(leaving, next, connected);
+      await transfer(leaving, next, pending);
+      const connection = 'SELECT * FROM commerce.ml_connections WHERE organization_id=$1';
+      const before = (await db.query(connection, [connected])).rows;
+      expect(await count('commerce.ml_oauth_attempts WHERE user_id=$1', leaving.id)).toBe(1);
+
+      await erase(leaving);
+
+      expect(await count('commerce.ml_oauth_attempts WHERE user_id=$1', leaving.id)).toBe(0);
+      expect(await count('commerce.ml_oauth_attempts WHERE user_id=$1', next.id)).toBe(1);
+      await request(app.getHttpServer()).get(callback).query({ state, code: 'fixture-code' }).expect(400);
+
+      expect(before).toHaveLength(1);
+      expect((await db.query(connection, [connected])).rows).toEqual(before);
+      await next
+        .call('get', channel(connected, 'status'))
+        .expect(200, { connected: true, sellerId: String(seller) });
+      await next.call('get', channel(unrelated, 'status')).expect(200, { connected: false });
+      // The access token of the deleted person is still cryptographically valid here.
+      for (const person of [leaving, outsider]) {
+        await person.call('get', channel(connected, 'status')).expect(404);
+        await person.call('post', channel(connected, 'authorize')).expect(404);
+      }
+    });
+
+    it('does not connect a seller when the account is deleted during the provider call', async () => {
+      const leaving = await person();
+      const next = await person();
+      const organization = await shared(leaving, next);
+      enable(async () => {
+        await transfer(leaving, next, organization);
+        await erase(leaving);
+        return grant(Math.floor(Math.random() * 1e12) + 1);
+      });
+      const proof = await receipt(await start(leaving, organization));
+      await leaving.call('post', channel(organization, 'complete'), { receipt: proof }).expect(404);
+      expect(await count('identity.users WHERE id=$1 AND deleted_at IS NOT NULL', leaving.id)).toBe(1);
+      expect(await count('commerce.ml_connections WHERE organization_id=$1', organization)).toBe(0);
+    });
+
+    it('removes the pending attempt when a former owner is removed from the organization', async () => {
+      enable(async () => grant(1));
+      const former = await person();
+      const owner = await person();
+      const organization = await shared(former, owner);
+      const proof = await receipt(await start(former, organization));
+      await transfer(former, owner, organization);
+      await former.call('post', channel(organization, 'complete'), { receipt: proof }).expect(403);
+      await owner
+        .call('delete', `/commerce/organizations/${organization}/members/${former.id}`)
+        .expect(204);
+      expect(await count('commerce.ml_oauth_attempts WHERE organization_id=$1', organization)).toBe(0);
+    });
   });
 
   it('requires a fresh confirmation from the same Google account', async () => {
