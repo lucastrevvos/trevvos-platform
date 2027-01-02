@@ -25,12 +25,14 @@ function memoryStore() {
   };
 }
 
+const issued = { access_token: 'qa-access', user_id: 555, scope: 'write' };
+
 /** Fake provider. Any address or method outside the procedure fails the test. */
-function provider({ create: reply = () => Response.json(seller, { status: 201 }), created = new Date(), revoke = 200, token = 200 } = {}) {
+function provider({ create: reply = () => Response.json(seller, { status: 201 }), created = new Date(), revoke = 200, token, grants } = {}) {
   const calls = [];
   const routes = {
-    'POST /oauth/token': () => Response.json({ access_token: 'qa-access', refresh_token: 'qa-refresh', user_id: 555 }, { status: token }),
-    'GET /users/555/applications': () => Response.json([{ app_id: '123', date_created: created.toISOString() }], { headers: { date: new Date().toUTCString() } }),
+    'POST /oauth/token': token ?? (() => Response.json(issued)),
+    'GET /users/555/applications': grants ?? (() => Response.json([{ app_id: '123', date_created: created.toISOString() }], { headers: { date: new Date().toUTCString() } })),
     'POST /users/test_user': reply,
     'DELETE /users/555/applications/123': () => Response.json({}, { status: revoke }),
   };
@@ -105,6 +107,8 @@ test('creates one seller and removes the new authorization', windows, async () =
   assert.equal(api.calls[2].init.headers.Authorization, 'Bearer qa-access');
   assert.equal(tab.seen.url.searchParams.get('code_challenge_method'), 'S256');
   assert.equal(tab.seen.url.searchParams.get('redirect_uri'), options.redirect);
+  assert.deepEqual(tab.seen.url.searchParams.getAll('scope'), ['write']);
+  assert.doesNotMatch(text, /MAY REMAIN/);
   assert.deepEqual(tab.seen.responses, [[400, undefined], [303, CALLBACK]]);
   assert.ok(tab.seen.closed);
   assert.equal(store.state.saved.password, 'qa-password');
@@ -115,15 +119,64 @@ test('creates one seller and removes the new authorization', windows, async () =
 test('asks nothing of the provider without a completed authorization', windows, async () => {
   const interrupt = () => { process.emit('SIGINT'); return null; };
   for (const answer of [() => undefined, interrupt, (state) => `?error=access_denied&state=${state}`]) {
-    const { error, api, tab, store } = await run({ tab: browser(answer) });
+    const { error, api, tab, store, text } = await run({ tab: browser(answer) });
     assert.match(error.message, /not completed/);
     assert.deepEqual(api.names(), []);
     assert.ok(tab.seen.closed);
     assert.equal(store.state.marker, false);
+    assert.match(text, /MAY REMAIN/);
   }
-  const { error, api } = await run({ api: provider({ token: 400 }) });
-  assert.match(error.message, /did not issue a token/);
-  assert.deepEqual(api.names(), ['POST /oauth/token']);
+  const closed = browser();
+  const { text } = await run({ tab: { ...closed, open: () => { throw new Error('no browser'); } } });
+  assert.doesNotMatch(text, /MAY REMAIN/, 'nothing could be authorized');
+});
+
+test('stops and points to the authorization unless the token has exactly the minimum scope', windows, async () => {
+  const replies = {
+    lost: [() => { throw new Error('socket closed qa-code'); }, /did not return a valid token/],
+    refused: [() => Response.json({}, { status: 400 }), /did not return a valid token/],
+    incomplete: [() => Response.json({ ...issued, access_token: undefined }), /did not return a valid token/],
+    absent: [() => Response.json({ ...issued, scope: undefined }), /granted: not informed/],
+    blank: [() => Response.json({ ...issued, scope: ' ' }), /granted: not informed/],
+    other: [() => Response.json({ ...issued, scope: 'read' }), /granted: read\)/],
+    excessive: [() => Response.json({ ...issued, scope: 'offline_access read write' }), /granted: offline_access read write\)/],
+    offline: [() => Response.json({ ...issued, refresh_token: 'qa-refresh' }), /with offline access/],
+    hostile: [() => Response.json({ ...issued, scope: 'write \u001b[2J' }), /granted: write\)/],
+  };
+  for (const [name, [token, message]] of Object.entries(replies)) {
+    const { error, api, store, ui, text } = await run({ api: provider({ token }) });
+    assert.match(error.message, message, name);
+    assert.match(text, /No test seller was requested/, name);
+    assert.match(text, /MAY REMAIN\. Nothing was removed automatically/, name);
+    assert.doesNotMatch(text, secrets, name);
+    assert.doesNotMatch(text, /\u001b/, name);
+    assert.deepEqual(api.names(), ['POST /oauth/token'], name);
+    assert.deepEqual(ui.seen.questions, [], name);
+    assert.equal(store.state.marker, false, name);
+  }
+});
+
+test('survives Ctrl+C after the consent and requests nothing', windows, async () => {
+  const before = process.listenerCount('SIGINT');
+  const interrupting = (reply) => () => {
+    assert.ok(process.listenerCount('SIGINT') > before, 'Ctrl+C would end the process here');
+    process.emit('SIGINT');
+    return reply();
+  };
+  const application = () => Response.json([{ app_id: '123', date_created: new Date().toISOString() }], { headers: { date: new Date().toUTCString() } });
+  for (const api of [
+    provider({ token: interrupting(() => Response.json(issued)) }),
+    provider({ grants: interrupting(application) }),
+    provider({ grants: interrupting(() => { throw new Error('lost'); }) }),
+  ]) {
+    const { error, store, ui, text } = await run({ api });
+    assert.match(error.message, /Cancelled\. No test seller was requested/);
+    assert.ok(!api.names().includes('POST /users/test_user'));
+    assert.ok(!ui.seen.questions.includes('CREATE'));
+    assert.match(text, /authorization was kept|authorization removed/);
+    assert.equal(store.state.marker, false);
+    assert.equal(process.listenerCount('SIGINT'), before);
+  }
 });
 
 test('keeps the authorization when the window closes right after it', windows, async () => {

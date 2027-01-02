@@ -15,6 +15,9 @@ import {
 
 const API = 'https://api.mercadolibre.com';
 const SITE = 'MLB';
+// The provider maps POST to this scope. Without the parameter, it grants everything the application has.
+const SCOPE = 'write';
+const REVIEW = 'Review the access of the test application in the owner account, under authorized applications.';
 const USAGE = `Usage: node scripts/commerce-qa/test-seller.mjs create --ml-client-id <id> [--host <name>]
        node scripts/commerce-qa/test-seller.mjs show
 
@@ -113,7 +116,7 @@ export async function authorize({ host, clientId, redirect }, { resolveHost, ope
   const [state, verifier] = [randomBytes(32).toString('base64url'), randomBytes(32).toString('base64url')];
   const url = new URL('https://auth.mercadolivre.com.br/authorization');
   url.search = new URLSearchParams({
-    response_type: 'code', client_id: clientId, redirect_uri: redirect, state,
+    response_type: 'code', client_id: clientId, redirect_uri: redirect, state, scope: SCOPE,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
   }).toString();
 
@@ -148,7 +151,7 @@ export async function authorize({ host, clientId, redirect }, { resolveHost, ope
     clearTimeout(timer);
     await stopAll(steps, 30_000).finally(() => process.off('SIGINT', cancel));
   }
-  if (!code || !/^\S{1,2048}$/.test(code)) throw new MissionError('The authorization was not completed. No test seller was created.');
+  if (!code || !/^\S{1,2048}$/.test(code)) throw new MissionError('The authorization was not completed. No test seller was requested.');
   return { code, verifier };
 }
 
@@ -175,11 +178,15 @@ async function exchange(request, { clientId, redirect }, secret, { code, verifie
       grant_type: 'authorization_code', client_id: clientId, client_secret: secret, code, redirect_uri: redirect, code_verifier: verifier,
     },
   }).catch(() => null);
-  const { access_token: token, user_id: userId } = result?.data ?? {};
+  const { access_token: token, user_id: userId, scope, refresh_token: refresh } = result?.data ?? {};
   if (result?.status !== 200 || !filled(token) || !/^[1-9]\d{0,19}$/.test(String(userId))) {
-    throw new MissionError('Mercado Livre did not issue a token. No test seller was created.');
+    throw new MissionError('Mercado Livre did not return a valid token. No test seller was requested.');
   }
-  // The refresh token, if any, is dropped here.
+  const granted = filled(scope) ? [...new Set(scope.trim().split(/\s+/))] : [];
+  if (granted.length !== 1 || granted[0] !== SCOPE || refresh) {
+    const names = granted.filter((name) => /^[\w:./-]{1,80}$/.test(name)).slice(0, 10).join(' ') || 'not informed';
+    throw new MissionError(`The permissions are not exactly "${SCOPE}" (granted: ${names}${refresh ? '; with offline access' : ''}). No test seller was requested. Stop and ask for a decision on the Issue.`);
+  }
   return { token, userId: String(userId) };
 }
 
@@ -216,41 +223,58 @@ export async function create(options, {
   store.prepare();
   const secret = await ui.askSecret('Mercado Livre client secret (hidden): ');
   if (!secret) throw new MissionError('The secret is empty.');
-  const begin = performance.now();
-  log('Sign in with the OWNER account and authorize only the test application. The browser closes by itself.');
-  const grant = await exchange(request, options, secret, await authorize(options, browser));
-  const isNew = await isNewGrant(request, grant, options.clientId, () => performance.now() - begin);
-
-  // From here on, an interruption could lose the only copy of the password.
-  const ignore = () => {};
-  process.on('SIGINT', ignore);
-  let failure;
+  // From the consent on, Ctrl+C only cancels what was not requested yet: ending the process at once could hide
+  // an authorization that remains, or lose the only copy of the password.
+  let interrupted = false;
+  const interrupt = () => { interrupted = true; };
+  const proceed = () => { if (interrupted) throw new MissionError('Cancelled. No test seller was requested.'); };
+  process.on('SIGINT', interrupt);
+  let consent = false; // the browser opened, so the owner may have authorized
+  let settled = false; // the end of the authorization was already reported
   try {
-    if (!await ui.confirm('This creates ONE test seller (MLB) in the owner account. It cannot be deleted.', 'CREATE')) {
-      throw new MissionError('Cancelled. No test seller was created.');
-    }
-    const seller = await requestSeller(request, grant.token, store);
-    let saved = true;
-    try { store.save(seller); } catch { saved = false; }
-    await ui.show([...(saved ? [] : ['NOT SAVED: this is the only time the password is shown.']), ...describe(seller)]);
-    if (!saved) throw new MissionError('The test seller was created, but its credentials were not saved on this computer.');
-    log('Test seller created. Credentials saved for this Windows user: use "show" to see them again.');
-  } catch (error) {
-    failure = error;
-  }
+    const begin = performance.now();
+    const open = (target) => {
+      const tab = (browser.open ?? openBrowser)(target);
+      consent = true;
+      return tab;
+    };
+    log('Sign in with the OWNER account and authorize only the test application. The browser closes by itself.');
+    const code = await authorize(options, { ...browser, open });
+    proceed();
+    const grant = await exchange(request, options, secret, code);
+    const isNew = await isNewGrant(request, grant, options.clientId, () => performance.now() - begin);
 
-  const manual = 'Review the access of the test application in the owner account, under authorized applications.';
-  if (!isNew) {
-    log(`The authorization was kept: it could not be proven to be new. ${manual}`);
-  } else if (await ui.confirm('Remove the temporary authorization of the owner account?\nOnly if the owner had NEVER authorized this application before: other uses of it would stop.', 'REVOKE').catch(() => false)) {
-    const result = await call(request, 'DELETE', `/users/${grant.userId}/applications/${options.clientId}`, { token: grant.token }).catch(() => null);
-    log(result?.status === 200 ? 'Temporary authorization removed.' : `The authorization was NOT removed. ${manual}`);
-    if (result?.status !== 200) failure ??= new MissionError('Finish the removal by hand.');
-  } else {
-    log(`The authorization was kept. ${manual}`);
+    let failure;
+    try {
+      proceed();
+      const confirmed = await ui.confirm('This creates ONE test seller (MLB) in the owner account. It cannot be deleted.', 'CREATE');
+      proceed();
+      if (!confirmed) throw new MissionError('Cancelled. No test seller was requested.');
+      const seller = await requestSeller(request, grant.token, store);
+      let saved = true;
+      try { store.save(seller); } catch { saved = false; }
+      await ui.show([...(saved ? [] : ['NOT SAVED: this is the only time the password is shown.']), ...describe(seller)]);
+      if (!saved) throw new MissionError('The test seller was created, but its credentials were not saved on this computer.');
+      log('Test seller created. Credentials saved for this Windows user: use "show" to see them again.');
+    } catch (error) {
+      failure = error;
+    }
+
+    if (!isNew) {
+      log(`The authorization was kept: it could not be proven to be new. ${REVIEW}`);
+    } else if (await ui.confirm('Remove the temporary authorization of the owner account?\nOnly if the owner had NEVER authorized this application before: other uses of it would stop.', 'REVOKE').catch(() => false)) {
+      const result = await call(request, 'DELETE', `/users/${grant.userId}/applications/${options.clientId}`, { token: grant.token }).catch(() => null);
+      log(result?.status === 200 ? 'Temporary authorization removed.' : `The authorization was NOT removed. ${REVIEW}`);
+      if (result?.status !== 200) failure ??= new MissionError('Finish the removal by hand.');
+    } else {
+      log(`The authorization was kept. ${REVIEW}`);
+    }
+    settled = true;
+    if (failure) throw failure;
+  } finally {
+    process.off('SIGINT', interrupt);
+    if (consent && !settled) log(`The authorization of the owner account MAY REMAIN. Nothing was removed automatically. ${REVIEW}`);
   }
-  process.off('SIGINT', ignore);
-  if (failure) throw failure;
 }
 
 export async function execute(argv, overrides = {}) {

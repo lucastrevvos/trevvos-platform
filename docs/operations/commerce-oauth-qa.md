@@ -101,8 +101,14 @@ este usuário; `test-seller.mjs show` as mostra de novo. Outros programas do mes
 
 - **`The result is UNKNOWN`:** o vendedor pode existir. Não repita nem apague `.mission/test-seller.json`,
   que bloqueia um novo pedido. Registre na Issue, sem dados da resposta.
-- **Permissões:** o consentimento mostra as que estão configuradas no aplicativo; a API não permite
-  reduzi-las nesse pedido. O comando só cria o usuário, consulta a autorização e, com `REVOKE`, a remove.
+- **Permissões:** o comando pede só `write`, que o provedor associa a POST, e não pede leitura nem acesso
+  offline. Antes de criar, confere o que foi concedido. Se aparecer `The permissions are not exactly "write"`,
+  nada foi criado: pare e registre na Issue. Não mude o aplicativo no DevCenter por conta própria.
+- **`The authorization ... MAY REMAIN`:** o processo parou depois do consentimento, sem pedir o vendedor.
+  Revise o aplicativo nas autorizações da conta. Remova só se ela nunca o tinha autorizado antes.
+- Sem leitura, a consulta da autorização pode ser recusada. Nesse caso, `REVOKE` não é oferecido e a revisão
+  também é manual.
+- Ctrl+C cancela com segurança. Não feche a janela do terminal durante o processo.
 - Depois, use apenas o vendedor de teste na homologação, nunca a conta do proprietário.
 
 ## Execução
