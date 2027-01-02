@@ -17,7 +17,7 @@ import { BACKEND, MissionError, ROOT, systemEnvironment, verifyMissionDatabase }
 export const CALLBACK = '/commerce/channels/mercadolivre/oauth/callback';
 const LOOPBACK = '127.0.0.1';
 // The Commerce web proxy and the Google client origin are fixed to these ports.
-const PORTS = { callback: 443, api: 3000, web: 5174 };
+export const PORTS = { callback: 443, api: 3000, web: 5174 };
 const WEB = join(ROOT, 'src', 'frontend', 'trevvos-commerce');
 
 const USAGE = `Usage: node scripts/commerce-qa/qa.mjs <check|start> <mission> [options]
@@ -71,7 +71,7 @@ export async function assertPrivateHost(host, resolveHost = lookup) {
   }
 }
 
-async function assertFreePort(port) {
+export async function assertFreePort(port) {
   await new Promise((done, fail) => {
     const probe = createTcpServer();
     probe.once('error', () => fail(new MissionError(`Port ${port} is not available on ${LOOPBACK}.`)));
@@ -207,7 +207,7 @@ export function openBrowser({ host, cert, url }, { extra = [], executable = find
   };
 }
 
-async function listenCallback(tls, handler) {
+export async function listenCallback(tls, handler) {
   const server = createHttpsServer(tls, handler);
   await new Promise((done, fail) => server.once('error', fail).listen(PORTS.callback, LOOPBACK, done));
   return {
@@ -237,9 +237,9 @@ export async function probe({ host, redirect }, { resolveHost, browser: settings
   return { code, browser, stop: () => stopAll({ browser: browser.close, callback: callback.close }) };
 }
 
-function askSecret(prompt) {
+export function askSecret(prompt) {
   const { stdin, stdout } = process;
-  if (!stdin.isTTY) throw new MissionError('Run "start" in an interactive terminal: the secret is typed, never passed.');
+  if (!stdin.isTTY) throw new MissionError('Run this command in an interactive terminal: the secret is typed, never passed.');
   stdout.write(prompt);
   stdin.setRawMode(true);
   stdin.setEncoding('utf8');

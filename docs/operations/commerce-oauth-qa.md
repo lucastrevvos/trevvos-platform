@@ -75,6 +75,36 @@ Nunca envie o client secret, o código, o `state` ou o comprovante por chat, Iss
 
 Se o DevCenter recusar também o nome alternativo, **pare**. Não use Azure, túnel ou nome público.
 
+### Criar o vendedor de teste 🔒
+
+Só se ainda não existir um. Cria **um** vendedor no Brasil (MLB) pela
+[API oficial](https://developers.mercadolivre.com.br/pt_br/realizacao-de-testes), com um token temporário
+da conta do proprietário. Não usa o Commerce nem o banco. O limite é de 10 por conta, sem exclusão, e a
+senha **não pode ser recuperada** no provedor.
+
+Em um PowerShell próprio, fora de qualquer chat:
+
+```powershell
+node scripts/commerce-qa/test-seller.mjs create --ml-client-id <APP_ID>
+```
+
+1. Digite o client secret, que não aparece na tela.
+2. No navegador dedicado, entre com a **conta do proprietário** e autorize só o aplicativo de teste.
+   Ele fecha sozinho, e o perfil é apagado. Com aviso de certificado, pare.
+3. Digite `CREATE`. O pedido é enviado uma única vez.
+4. Guarde as credenciais no gerenciador de senhas. Enter limpa a tela.
+5. Digite `REVOKE` **somente se a conta nunca tinha autorizado esse aplicativo antes**. Na dúvida, tecle
+   Enter: remover pararia outros usos dele, como um vínculo no ambiente DEV.
+
+As credenciais também ficam em `.mission/test-seller.protected`, fora do Git e cifradas pelo Windows para
+este usuário; `test-seller.mjs show` as mostra de novo. Outros programas do mesmo usuário poderiam lê-las.
+
+- **`The result is UNKNOWN`:** o vendedor pode existir. Não repita nem apague `.mission/test-seller.json`,
+  que bloqueia um novo pedido. Registre na Issue, sem dados da resposta.
+- **Permissões:** o consentimento mostra as que estão configuradas no aplicativo; a API não permite
+  reduzi-las nesse pedido. O comando só cria o usuário, consulta a autorização e, com `REVOKE`, a remove.
+- Depois, use apenas o vendedor de teste na homologação, nunca a conta do proprietário.
+
 ## Execução
 
 Na raiz da worktree da missão, com `npm ci` feito em `src/backend` e em `src/frontend/trevvos-commerce`:
